@@ -1,0 +1,188 @@
+import { useEffect, useRef, useState } from 'react';
+import * as THREE from 'three';
+
+const routes = [
+  [[-4, -1.2, 3], [-1.5, -0.6, 1.5], [0.7, 0, 1.45], [3.15, 0.65, 2]],
+  [[-4, -1.2, 3], [-0.8, -0.75, 1.65], [2.95, -0.15, 2.15]],
+  [[-4, -1.2, 3], [-1.8, -0.4, 1.2], [0.1, 0.45, 1.15], [2.4, 1.35, 1.6]],
+];
+const keys = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'jump', ' ': 'jump', Shift: 'dash' };
+
+export default function Game({ decisions }) {
+  const surface = useRef(null);
+  const input = useRef(new Set());
+  const [message, setMessage] = useState('');
+  const [restart, setRestart] = useState(0);
+  const canDash = decisions.mechanic === 1;
+  const exploration = decisions.mechanic === 2;
+  const starsMode = decisions.progression === 1 || exploration;
+  const layout = routes[decisions.level ?? 0];
+
+  useEffect(() => {
+    const container = surface.current;
+    let renderer;
+    try {
+      const canvas = document.createElement('canvas');
+      const context = canvas.getContext('webgl2', { alpha: false, antialias: true });
+      if (!context) throw new Error('WebGL 2 unavailable');
+      renderer = new THREE.WebGLRenderer({ canvas, context });
+    } catch {
+      const frame = requestAnimationFrame(() => setMessage('This browser could not start the Three.js preview. WebGL 2 is required.'));
+      return () => cancelAnimationFrame(frame);
+    }
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#d2c2ee');
+    const camera = new THREE.OrthographicCamera(-6, 6, 3.2, -3.2, 0.1, 100);
+    camera.position.set(0, 3.25, 11);
+    camera.lookAt(0, 0.3, 0);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.domElement.setAttribute('aria-label', 'Little Worlds game');
+    container.append(renderer.domElement);
+
+    function box(size, color, position) {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), new THREE.MeshBasicMaterial({ color }));
+      mesh.position.set(...position);
+      scene.add(mesh);
+      return mesh;
+    }
+
+    const player = box([0.38, 0.52, 0.38], '#4b2779', [-4, -0.9, 0]);
+    box([15, 0.15, 4], '#a793d0', [0, -2, -1.8]);
+    box([1, 1, 0.25], '#ffe9a7', [3.9, 2.5, -4]);
+    for (const [x, y, width] of layout) {
+      box([width, 0.34, 1.35], '#66548d', [x, y - 0.17, 0]);
+      box([width, 0.09, 1.39], '#82a990', [x, y - 0.045, 0]);
+    }
+
+    const [goalX, goalY] = layout.at(-1);
+    box([0.12, 0.89, 0.12], '#61478e', [goalX + 0.2, goalY + 0.45, 0]);
+    const beacon = box([0.38, 0.32, 0.12], '#fff2a9', [goalX + 0.39, goalY + 0.77, 0]);
+    const stars = starsMode ? layout.slice(-3).map(([x, y]) => box([0.22, 0.22, 0.22], '#ffe27e', [x - 0.28, y + 0.48, 0])) : [];
+    stars.forEach(star => { star.rotation.z = Math.PI / 4; });
+
+    let x = -4.35;
+    let y = layout[0][1];
+    let dy = 0;
+    let grounded = true;
+    let finished = false;
+    let dashAvailable = true;
+    let previousTime = 0;
+    let frame;
+
+    function animate(time) {
+      const dt = Math.min((time - previousTime) / 1000, 0.032);
+      previousTime = time;
+      const controls = input.current;
+      const move = Number(controls.has('right')) - Number(controls.has('left'));
+      if (!finished) {
+        x += move * 4.8 * dt;
+        if (controls.delete('jump') && grounded) {
+          dy = 6.6;
+          grounded = false;
+        }
+        if (controls.delete('dash') && canDash && dashAvailable && move) {
+          x += move * 0.9;
+          dashAvailable = false;
+        }
+        const previousY = y;
+        dy -= 12 * dt;
+        y += dy * dt;
+        grounded = false;
+        for (const [platformX, top, width] of layout) {
+          if (dy <= 0 && previousY >= top && y <= top && Math.abs(x - platformX) < width / 2 + 0.12) {
+            y = top;
+            dy = 0;
+            grounded = true;
+            dashAvailable = true;
+            break;
+          }
+        }
+        if (y < -3.4 || Math.abs(x) > 6.5) {
+          x = -4.35;
+          y = layout[0][1];
+          dy = 0;
+          grounded = true;
+          dashAvailable = true;
+        }
+        for (const star of stars) {
+          if (star.visible && Math.abs(x - star.position.x) < 0.34 && Math.abs(y + 0.26 - star.position.y) < 0.45) {
+            star.visible = false;
+            setMessage(`${stars.filter(object => !object.visible).length} / ${stars.length} stars`);
+          }
+        }
+        if (Math.abs(x - goalX - 0.38) < 0.38 && y >= goalY - 0.05 && y < goalY + 0.9 && stars.every(star => !star.visible)) {
+          finished = true;
+          setMessage('You reached the beacon!');
+        }
+      }
+      player.position.set(x, y + 0.26, 0);
+      beacon.rotation.y = time * 0.0015;
+      renderer.render(scene, camera);
+      frame = requestAnimationFrame(animate);
+    }
+
+    function resize() {
+      const width = container.clientWidth;
+      const height = container.clientHeight;
+      const horizontal = Math.max(5.3, width / height * 2.8);
+      const vertical = horizontal * height / width;
+      camera.left = -horizontal;
+      camera.right = horizontal;
+      camera.top = vertical;
+      camera.bottom = -vertical;
+      camera.updateProjectionMatrix();
+      renderer.setSize(width, height);
+    }
+    const observer = new ResizeObserver(resize);
+    observer.observe(container);
+    resize();
+    frame = requestAnimationFrame(animate);
+
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+      renderer.domElement.remove();
+      scene.traverse(object => {
+        object.geometry?.dispose();
+        object.material?.dispose();
+      });
+      renderer.dispose();
+      input.current.clear();
+    };
+  }, [canDash, layout, restart, starsMode]);
+
+  function keyboard(event, down) {
+    const action = keys[event.key];
+    if (!action || event.target !== surface.current) return;
+    event.preventDefault();
+    if (down && !event.repeat) input.current.add(action);
+    if (!down && (action === 'left' || action === 'right')) input.current.delete(action);
+  }
+
+  function touchButton(label, action) {
+    const release = () => {
+      if (action === 'left' || action === 'right') input.current.delete(action);
+    };
+    return <button key={action} className="secondary" onPointerDown={event => {
+      event.currentTarget.setPointerCapture(event.pointerId);
+      input.current.add(action);
+    }} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}
+      onClick={event => {
+        if (event.detail !== 0) return;
+        input.current.add(action);
+        setTimeout(release, 120);
+      }}>{label}</button>;
+  }
+
+  return <div className="game">
+    <div className="game-surface" ref={surface} tabIndex={0} aria-label="Game preview. Focus to use keyboard controls."
+      onKeyDown={event => keyboard(event, true)} onKeyUp={event => keyboard(event, false)} onBlur={() => input.current.clear()} />
+    <p className="controls-hint">Arrow keys to move, Space to jump{canDash && ', Shift to dash'}.{starsMode && ' Collect the stars.'}</p>
+    <div className="game-controls">
+      {touchButton('Left', 'left')}{touchButton('Right', 'right')}{touchButton('Jump', 'jump')}{canDash && touchButton('Dash', 'dash')}
+      <button className="secondary" onClick={() => { setMessage(''); setRestart(value => value + 1); }}>Restart</button>
+    </div>
+    {message && <p role="status">{message}</p>}
+  </div>;
+}
