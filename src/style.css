@@ -12,9 +12,9 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; }
-button, select { font: inherit; color: inherit; }
+button, select, input { font: inherit; color: inherit; }
 button { cursor: pointer; }
-button:focus-visible, select:focus-visible, .game-surface:focus-visible { outline: 2px solid var(--purple); outline-offset: 3px; }
+button:focus-visible, select:focus-visible, input:focus-visible, .game-surface:focus-visible { outline: 2px solid var(--purple); outline-offset: 3px; }
 svg { width: 1.2em; height: 1.2em; flex-shrink: 0; vertical-align: middle; }
 h1, h2 { margin: 0; font: 600 2.35rem/1 "Crimson Pro", Georgia, serif; letter-spacing: -.02em; }
 .topbar {
@@ -166,3 +166,10 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--s
   .option { gap: .7em; }
   .tag { padding-inline: .43em; }
 }
+
+.add-option { margin-top: 5px; min-height: 44px; }
+.add-option-form { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 7px; margin-top: 10px; }
+.add-option-form input { min-width: 0; border: 1px solid #d9d0e5; border-radius: 12px; background: var(--surface); padding: .5em .65em; }
+.add-option-form .secondary { padding-inline: .65em; white-space: nowrap; }
+.add-option-form button:disabled { opacity: .55; cursor: default; }
+.add-option-form small { grid-column: 1 / -1; color: var(--muted); }

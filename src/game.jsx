@@ -15,6 +15,7 @@ export default function Game({ decisions }) {
   const [restart, setRestart] = useState(0);
   const canDash = decisions.mechanic === 1;
   const exploration = decisions.mechanic === 2;
+  const canDoubleJump = decisions.mechanic === 3;
   const starsMode = decisions.progression === 1 || exploration;
   const layout = routes[decisions.level ?? 0];
 
@@ -67,6 +68,7 @@ export default function Game({ decisions }) {
     let grounded = true;
     let finished = false;
     let dashAvailable = true;
+    let airJumpAvailable = canDoubleJump;
     let previousTime = 0;
     let frame;
 
@@ -77,8 +79,9 @@ export default function Game({ decisions }) {
       const move = Number(controls.has('right')) - Number(controls.has('left'));
       if (!finished) {
         x += move * 4.8 * dt;
-        if (controls.delete('jump') && grounded) {
+        if (controls.delete('jump') && (grounded || airJumpAvailable)) {
           dy = 6.6;
+          if (!grounded) airJumpAvailable = false;
           grounded = false;
         }
         if (controls.delete('dash') && canDash && dashAvailable && move) {
@@ -95,6 +98,7 @@ export default function Game({ decisions }) {
             dy = 0;
             grounded = true;
             dashAvailable = true;
+            airJumpAvailable = canDoubleJump;
             break;
           }
         }
@@ -104,6 +108,7 @@ export default function Game({ decisions }) {
           dy = 0;
           grounded = true;
           dashAvailable = true;
+          airJumpAvailable = canDoubleJump;
         }
         for (const star of stars) {
           if (star.visible && Math.abs(x - star.position.x) < 0.34 && Math.abs(y + 0.26 - star.position.y) < 0.45) {
@@ -150,7 +155,7 @@ export default function Game({ decisions }) {
       renderer.dispose();
       input.current.clear();
     };
-  }, [canDash, layout, restart, starsMode]);
+  }, [canDash, canDoubleJump, layout, restart, starsMode]);
 
   function keyboard(event, down) {
     const action = keys[event.key];
@@ -178,7 +183,7 @@ export default function Game({ decisions }) {
   return <div className="game">
     <div className="game-surface" ref={surface} tabIndex={0} aria-label="Game preview. Focus to use keyboard controls."
       onKeyDown={event => keyboard(event, true)} onKeyUp={event => keyboard(event, false)} onBlur={() => input.current.clear()} />
-    <p className="controls-hint">Arrow keys to move, Space to jump{canDash && ', Shift to dash'}.{starsMode && ' Collect the stars.'}</p>
+    <p className="controls-hint">Arrow keys to move, Space to jump{canDash && ', Shift to dash'}.{canDoubleJump && ' Jump again in mid-air.'}{starsMode && ' Collect the stars.'}</p>
     <div className="game-controls">
       {touchButton('Left', 'left')}{touchButton('Right', 'right')}{touchButton('Jump', 'jump')}{canDash && touchButton('Dash', 'dash')}
       <button className="secondary" onClick={() => { setMessage(''); setRestart(value => value + 1); }}>Restart</button>

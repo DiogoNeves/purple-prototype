@@ -1,3 +1,11 @@
+export const demoMechanic = {
+  name: 'Double jump',
+  summary: 'A second jump in mid-air.',
+  gains: 'Lets players recover from a jump they mistimed.',
+  costs: 'Makes short gaps easier and changes which platforms are reachable.',
+  undo: 'Medium — later levels may rely on the extra height.',
+};
+
 export const startingPoints = [
   { question: 'Target platform', answer: 'Web browser', aspect: 'Platform' },
   { question: 'Visual style', answer: 'Pixel art', aspect: 'Art' },
@@ -57,7 +65,7 @@ export const questions = [
   },
 ];
 
-export function notebookText(choices) {
+export function notebookText(questions, choices) {
   const entries = questions.map((question) => {
     const option = question.options[choices[question.id]];
     if (!option) return `## ${question.title}\n\nOpen. ${question.prompt}`;

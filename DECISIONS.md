@@ -1,6 +1,6 @@
 # Decisions
 
-One short record per consequential choice. Use a numbered heading, status and date, followed by context, decision and consequences. This is a compact adaptation of [Markdown Architectural Decision Records](https://adr.github.io/madr/). Link superseding decisions when a choice changes.
+One short record per consequential choice. Use a numbered heading, status and date, followed by context, decision and consequences. This is a compact adaptation of [Markdown Architectural Decision Records](https://adr.github.io/madr/). Link superseding decisions when a choice changes. See the [MADR research reference](docs/madr.md) for the full template and its possible use in the Notebook.
 
 ## 0001 — Start with a disposable browser prototype
 

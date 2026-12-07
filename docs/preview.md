@@ -2,15 +2,21 @@
 
 ## Codex Cloud
 
-Select the GitHub repo when creating a [Codex Cloud environment](https://learn.chatgpt.com/docs/environments/cloud-environments). Use Node 24 and run the following setup before publishing the environment.
+Create a private [Codex Cloud environment](https://learn.chatgpt.com/docs/environments/cloud-environments) named **Purple Prototype** and select **DiogoNeves/purple-prototype**. Use Node 24, the version in `.nvmrc`. The app requires no credentials or environment variables.
+
+Use this as the install script from the repository checkout:
 
 ```sh
-npm ci
-npx playwright install --with-deps chromium
-npm run build
+bash scripts/setup-cloud.sh
 ```
 
-In a task, run `npm run dev`. Add port **4173** under **HTTP Previews** and open its private link. Use the same environment in Codex on desktop, web or mobile. A custom forwarded hostname that returns a Vite host error can be added narrowly with `__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS`.
+The script installs the locked npm dependencies, Chromium and its Linux dependencies, then builds the app.
+
+Use the following instructions for startup:
+
+> From the Purple repository, start `npm run dev` and leave it running. Verify that `http://127.0.0.1:4173/` returns the Little Worlds page. Configure the private HTTP Preview for port **4173** and surface its link. If a forwarded hostname triggers Vite's host check, allow that exact hostname with `__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS`.
+
+For a first smoke check, run `PREVIEW_URL=http://localhost:4173 npm run capture`. The capture exercises the existing choices, adds Double jump, verifies it in the Notebook and compiles it. It also exercises the phone layout.
 
 Ask for a capture of the interaction you want to inspect. For the starting flow, run:
 

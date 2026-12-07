@@ -1,6 +1,6 @@
 # Working on Purple
 
-Read [PROTOTYPE.md](PROTOTYPE.md) and [DECISIONS.md](DECISIONS.md) before changing a flow. Use Codex to build and verify the smallest change that answers the current usability question.
+Read [PROTOTYPE.md](PROTOTYPE.md) and [DECISIONS.md](DECISIONS.md) before changing a flow. Read [the handoff](docs/handoff.md) when starting a new chat. Use Codex to build and verify the smallest change that answers the current usability question.
 
 - Prioritise the decision flow. Keep the implementation cheap to replace, including the UI, data model and rendering stack.
 - Keep the prototype bounded to one or two fictional projects. Little Worlds is the current fixture. Add behaviours only when they help exercise a decision primitive.

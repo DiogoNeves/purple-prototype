@@ -6,7 +6,7 @@ import {
   BookOpen, Check, ChevronDown, ChevronRight, Circle, FlaskConical, Hammer, Layers,
   ListTree, Minus, Plus, Scale, Sparkles, Undo2, Workflow, X,
 } from 'lucide-react';
-import { notebookText, questions, startingPoints } from './decisions';
+import { demoMechanic, notebookText, questions as initialQuestions, startingPoints } from './decisions';
 import cover from './little-worlds.jpg';
 
 const Game = lazy(() => import('./game'));
@@ -29,9 +29,41 @@ function OptionList({ question, selected, onSelect, details = false }) {
   </div>;
 }
 
-function Notebook({ choices, onClose }) {
+function DemoOptionEditor({ onAdd, onCancel }) {
+  const [started, setStarted] = useState(false);
+  const [length, setLength] = useState(0);
+  const name = demoMechanic.name;
+  const complete = length === name.length;
+
+  useEffect(() => {
+    if (!started || length === name.length) return;
+    const timer = setTimeout(() => setLength(length + 1), 75);
+    return () => clearTimeout(timer);
+  }, [started, length, name]);
+
+  function startTyping() {
+    if (started) return;
+    setStarted(true);
+    setLength(matchMedia('(prefers-reduced-motion: reduce)').matches ? name.length : 1);
+  }
+
+  return <form className="add-option-form" onSubmit={event => {
+    event.preventDefault();
+    if (complete) onAdd();
+  }} onKeyDown={event => {
+    if (event.key === 'Escape') onCancel();
+  }}>
+    <input autoFocus aria-label="New option" aria-describedby="option-demo-hint" placeholder="Name your option"
+      value={name.slice(0, length)} onChange={startTyping} />
+    <button className="secondary" disabled={!complete}>Add option</button>
+    <button type="button" className="icon-button" aria-label="Cancel new option" onClick={onCancel}><X /></button>
+    <small id="option-demo-hint">Start typing to play the demo entry.</small>
+  </form>;
+}
+
+function Notebook({ questions, choices, onClose }) {
   const dialog = useRef(null);
-  const markdown = notebookText(choices);
+  const markdown = notebookText(questions, choices);
   useEffect(() => { dialog.current.showModal(); }, []);
   function download() {
     const url = URL.createObjectURL(new Blob([markdown], { type: 'text/markdown' }));
@@ -49,6 +81,8 @@ function Notebook({ choices, onClose }) {
 }
 
 function App() {
+  const [questions, setQuestions] = useState(initialQuestions);
+  const [addingOption, setAddingOption] = useState(false);
   const [focused, setFocused] = useState('mechanic');
   const [expanded, setExpanded] = useState('mechanic');
   const [stage, setStage] = useState('Shape');
@@ -66,8 +100,20 @@ function App() {
   const selected = drafts[focused] ?? choices[focused] ?? 0;
   const option = question.options[selected];
   const ready = Object.keys(choices).length;
+  const canAddOption = focused === 'mechanic' && !question.options.includes(demoMechanic);
+
+  function addOption() {
+    setQuestions(previous => previous.map(item => item.id === focused
+      ? { ...item, options: [...item.options, demoMechanic] }
+      : item));
+    updateDraft(focused, question.options.length);
+    setAddingOption(false);
+    setStatus(`Added ${demoMechanic.name}.`);
+    requestAnimationFrame(() => panel.current.querySelector('.detailed [aria-pressed="true"]')?.focus());
+  }
 
   function inspect(next, scroll = true) {
+    setAddingOption(false);
     setFocused(next.id);
     setExpanded(next.id);
     setStage(next.stage);
@@ -91,6 +137,7 @@ function App() {
   }
 
   function runGame(kind, decisions) {
+    setAddingOption(false);
     setBuild({ kind, decisions });
     setRun(previous => previous + 1);
     setTab('Experiment');
@@ -173,12 +220,18 @@ function App() {
 
       <section className="inspector" aria-label="Decision details" ref={panel}>
         <div className="tabs" aria-label="Decision tools">
-          {tabs.map(({ label, icon: Icon }) => <button key={label} aria-pressed={tab === label} onClick={() => setTab(label)}><Icon />{label}</button>)}
+          {tabs.map(({ label, icon: Icon }) => <button key={label} aria-pressed={tab === label} onClick={() => {
+            setAddingOption(false);
+            setTab(label);
+          }}><Icon />{label}</button>)}
         </div>
         <div className="panel">
           {tab === 'Trade-offs' && <>
             <h2>{question.title}</h2><p className="prompt">{question.prompt}</p>
             <OptionList details question={question} selected={selected} onSelect={index => updateDraft(focused, index)} />
+            {canAddOption && (addingOption
+              ? <DemoOptionEditor onAdd={addOption} onCancel={() => setAddingOption(false)} />
+              : <button className="next add-option" onClick={() => setAddingOption(true)}><Plus /> Add an option</button>)}
             <dl className="trade-offs">
               <div><dt><span className="gain"><Plus /></span>Gains</dt><dd>{option.gains}</dd></div>
               <div><dt><span className="cost"><Minus /></span>Costs</dt><dd>{option.costs}</dd></div>
@@ -204,7 +257,7 @@ function App() {
         </div>
       </section>
     </main>
-    {notebook && <Notebook choices={choices} onClose={() => setNotebook(false)} />}
+    {notebook && <Notebook questions={questions} choices={choices} onClose={() => setNotebook(false)} />}
   </>;
 }
 
