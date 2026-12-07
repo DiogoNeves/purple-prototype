@@ -64,17 +64,13 @@ try {
     await page.waitForTimeout(700);
 
     await page.getByRole('button', { name: 'Trade-offs' }).click();
-    await page.getByRole('button', { name: 'Add an option' }).click();
-    const newOption = page.getByRole('textbox', { name: 'New option' });
-    assert.equal(await page.getByRole('button', { name: 'Add option', exact: true }).isEnabled(), false);
-    await newOption.press('Escape');
-    await newOption.waitFor({ state: 'hidden' });
-    assert.equal(await compare.getByRole('button', { name: /Double jump/ }).count(), 0);
-    await page.getByRole('button', { name: 'Add an option' }).click();
     await page.waitForTimeout(450);
-    await newOption.press('D');
-    const add = page.getByRole('button', { name: 'Add option', exact: true });
-    await add.click();
+    await page.getByRole('button', { name: 'Add an option' }).click();
+    const typingRow = compare.locator('.typing-option');
+    await typingRow.waitFor();
+    const partial = await typingRow.innerText();
+    assert.ok(partial.length > 0 && partial.length < 'Double jump'.length);
+    await typingRow.waitFor({ state: 'detached' });
     const doubleJump = compare.getByRole('button', { name: /Double jump/ });
     assert.equal(await doubleJump.getAttribute('aria-pressed'), 'true');
     await page.getByRole('group', { name: 'Decision options' }).getByRole('button', { name: 'Double jump', exact: true }).waitFor();
@@ -110,10 +106,8 @@ try {
     assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     await mobile.screenshot({ path: `${output}/phone.png`, fullPage: true });
     await mobile.getByRole('button', { name: 'Add an option' }).tap();
-    const mobileOption = mobile.getByRole('textbox', { name: 'New option' });
-    await mobileOption.fill('Another idea');
-    assert.equal(await mobileOption.inputValue(), 'Double jump');
-    await mobile.getByRole('button', { name: 'Add option', exact: true }).tap();
+    await mobile.getByRole('group', { name: 'Compare options' }).getByRole('button', { name: /Double jump/ }).waitFor();
+    assert.equal(await mobile.locator('.typing-option').count(), 0);
     assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     await mobile.getByRole('button', { name: 'Run experiment' }).tap();
     await mobile.locator('canvas').waitFor({ state: 'visible' });

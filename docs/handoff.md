@@ -6,7 +6,7 @@ Read [AGENTS.md](../AGENTS.md), [the prototype goals](../PROTOTYPE.md), [the dec
 
 Little Worlds is a playable three.js fixture. In **Core mechanic**, compare two options, run an experiment, choose one, and compile. The desktop layout keeps the decision outline beside the game. The phone layout stacks both panels and has touch controls. Notebook can export the current choices as Markdown.
 
-Open **Add an option** and begin typing. The demo spells out **Double jump** and lets you add it, compare its trade-offs, try it in the game, choose it, and compile it. This is scripted. Choices reset on reload. The AI response is canned and Compile applies prebuilt game variants.
+Click **Add an option** and watch a new row type out **Double jump**. Once it is ready, compare its trade-offs, try it in the game, choose it, and compile it. This is scripted. Choices reset on reload. The AI response is canned and Compile applies prebuilt game variants.
 
 ## Next design session
 

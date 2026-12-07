@@ -9,6 +9,11 @@ import {
 import { demoMechanic, notebookText, questions as initialQuestions, startingPoints } from './decisions';
 import cover from './little-worlds.jpg';
 
+const mechanic = initialQuestions.find(({ id }) => id === 'mechanic');
+const questionsWithDemo = initialQuestions.map(question => question === mechanic
+  ? { ...question, options: [...question.options, demoMechanic] }
+  : question);
+
 const Game = lazy(() => import('./game'));
 const stages = ['Direction', 'Shape', 'Build', 'Detail'];
 const tabs = [
@@ -17,7 +22,7 @@ const tabs = [
   { label: 'Ask AI', icon: Sparkles },
 ];
 
-function OptionList({ question, selected, onSelect, details = false }) {
+function OptionList({ question, selected, onSelect, details = false, typing = '' }) {
   return <div className={details ? 'option-list detailed' : 'option-list'} role="group" aria-label={details ? 'Compare options' : 'Decision options'}>
     {question.options.map((option, index) =>
       <button key={option.name} type="button" className="option" aria-pressed={index === selected} onClick={() => onSelect(index)}>
@@ -26,39 +31,11 @@ function OptionList({ question, selected, onSelect, details = false }) {
         {details && index === 0 && <span className="suggested">Suggested</span>}
       </button>,
     )}
+    {typing && <div className="option typing-option" aria-hidden="true">
+      <span className="radio" />
+      <span className="option-text"><strong>{typing}</strong><span className="typing-caret" /></span>
+    </div>}
   </div>;
-}
-
-function DemoOptionEditor({ onAdd, onCancel }) {
-  const [started, setStarted] = useState(false);
-  const [length, setLength] = useState(0);
-  const name = demoMechanic.name;
-  const complete = length === name.length;
-
-  useEffect(() => {
-    if (!started || length === name.length) return;
-    const timer = setTimeout(() => setLength(length + 1), 75);
-    return () => clearTimeout(timer);
-  }, [started, length, name]);
-
-  function startTyping() {
-    if (started) return;
-    setStarted(true);
-    setLength(matchMedia('(prefers-reduced-motion: reduce)').matches ? name.length : 1);
-  }
-
-  return <form className="add-option-form" onSubmit={event => {
-    event.preventDefault();
-    if (complete) onAdd();
-  }} onKeyDown={event => {
-    if (event.key === 'Escape') onCancel();
-  }}>
-    <input autoFocus aria-label="New option" aria-describedby="option-demo-hint" placeholder="Name your option"
-      value={name.slice(0, length)} onChange={startTyping} />
-    <button className="secondary" disabled={!complete}>Add option</button>
-    <button type="button" className="icon-button" aria-label="Cancel new option" onClick={onCancel}><X /></button>
-    <small id="option-demo-hint">Start typing to play the demo entry.</small>
-  </form>;
 }
 
 function Notebook({ questions, choices, onClose }) {
@@ -81,8 +58,7 @@ function Notebook({ questions, choices, onClose }) {
 }
 
 function App() {
-  const [questions, setQuestions] = useState(initialQuestions);
-  const [addingOption, setAddingOption] = useState(false);
+  const [typedLength, setTypedLength] = useState(0);
   const [focused, setFocused] = useState('mechanic');
   const [expanded, setExpanded] = useState('mechanic');
   const [stage, setStage] = useState('Shape');
@@ -96,24 +72,39 @@ function App() {
   const [status, setStatus] = useState('');
   const [aiReply, setAiReply] = useState(false);
   const panel = useRef(null);
+  const demoAdded = typedLength === demoMechanic.name.length;
+  const typing = !demoAdded && demoMechanic.name.slice(0, typedLength);
+  const questions = demoAdded ? questionsWithDemo : initialQuestions;
   const question = questions.find(({ id }) => id === focused);
   const selected = drafts[focused] ?? choices[focused] ?? 0;
   const option = question.options[selected];
   const ready = Object.keys(choices).length;
-  const canAddOption = focused === 'mechanic' && !question.options.includes(demoMechanic);
+  function finishDemoOption() {
+    setTypedLength(demoMechanic.name.length);
+    setDrafts(previous => ({ ...previous, [mechanic.id]: mechanic.options.length }));
+  }
 
-  function addOption() {
-    setQuestions(previous => previous.map(item => item.id === focused
-      ? { ...item, options: [...item.options, demoMechanic] }
-      : item));
-    updateDraft(focused, question.options.length);
-    setAddingOption(false);
-    setStatus(`Added ${demoMechanic.name}.`);
-    requestAnimationFrame(() => panel.current.querySelector('.detailed [aria-pressed="true"]')?.focus());
+  useEffect(() => {
+    if (!typing) return;
+    const timer = setTimeout(() => {
+      if (typedLength === demoMechanic.name.length - 1) {
+        finishDemoOption();
+      } else {
+        setTypedLength(typedLength + 1);
+      }
+    }, 105);
+    return () => clearTimeout(timer);
+  }, [typing, typedLength]);
+
+  function startDemoOption() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      finishDemoOption();
+    } else {
+      setTypedLength(1);
+    }
   }
 
   function inspect(next, scroll = true) {
-    setAddingOption(false);
     setFocused(next.id);
     setExpanded(next.id);
     setStage(next.stage);
@@ -137,7 +128,6 @@ function App() {
   }
 
   function runGame(kind, decisions) {
-    setAddingOption(false);
     setBuild({ kind, decisions });
     setRun(previous => previous + 1);
     setTab('Experiment');
@@ -211,7 +201,7 @@ function App() {
                 {open && <span className="tag">{item.stage}</span>}
                 {open && item.critical && !chosen && <span className="tag critical">Critical</span>}
               </button>
-              {open && <div className="nested"><OptionList question={item} selected={drafts[item.id] ?? choices[item.id] ?? 0} onSelect={index => updateDraft(item.id, index)} /></div>}
+              {open && <div className="nested"><OptionList question={item} selected={drafts[item.id] ?? choices[item.id] ?? 0} onSelect={index => updateDraft(item.id, index)} typing={item.id === mechanic.id && typing} /></div>}
             </li>;
           })}
         </ul>
@@ -220,18 +210,15 @@ function App() {
 
       <section className="inspector" aria-label="Decision details" ref={panel}>
         <div className="tabs" aria-label="Decision tools">
-          {tabs.map(({ label, icon: Icon }) => <button key={label} aria-pressed={tab === label} onClick={() => {
-            setAddingOption(false);
-            setTab(label);
-          }}><Icon />{label}</button>)}
+          {tabs.map(({ label, icon: Icon }) => <button key={label} aria-pressed={tab === label} onClick={() => setTab(label)}><Icon />{label}</button>)}
         </div>
         <div className="panel">
           {tab === 'Trade-offs' && <>
             <h2>{question.title}</h2><p className="prompt">{question.prompt}</p>
-            <OptionList details question={question} selected={selected} onSelect={index => updateDraft(focused, index)} />
-            {canAddOption && (addingOption
-              ? <DemoOptionEditor onAdd={addOption} onCancel={() => setAddingOption(false)} />
-              : <button className="next add-option" onClick={() => setAddingOption(true)}><Plus /> Add an option</button>)}
+            <OptionList details question={question} selected={selected} onSelect={index => updateDraft(focused, index)}
+              typing={focused === mechanic.id && typing} />
+            {focused === mechanic.id && !demoAdded && <button className="next add-option" disabled={Boolean(typing)} onClick={startDemoOption}><Plus /> Add an option</button>}
+            <span className="visually-hidden" role="status">{demoAdded ? `Added ${demoMechanic.name}.` : ''}</span>
             <dl className="trade-offs">
               <div><dt><span className="gain"><Plus /></span>Gains</dt><dd>{option.gains}</dd></div>
               <div><dt><span className="cost"><Minus /></span>Costs</dt><dd>{option.costs}</dd></div>

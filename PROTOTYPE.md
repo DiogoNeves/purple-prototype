@@ -13,6 +13,6 @@ Purple is a way to make and test decisions while developing a project. Use this 
 
 ## Starting loop
 
-Open **Core mechanic**, compare **Run and jump** with **Run, jump and dash**, and try one in **Run experiment**. Choose an option when ready, move to the next question, or **Compile** to play the current set of choices. Open **Notebook** to inspect or download the Markdown. In **Core mechanic**, open **Add an option** and start typing to play the scripted entry for **Double jump**. Add it to compare its trade-offs or try it in the game.
+Open **Core mechanic**, compare **Run and jump** with **Run, jump and dash**, and try one in **Run experiment**. Choose an option when ready, move to the next question, or **Compile** to play the current set of choices. Open **Notebook** to inspect or download the Markdown. In **Core mechanic**, click **Add an option** to watch **Double jump** type itself into the list. When the row is ready, compare its trade-offs or try it in the game.
 
 Decisions reset on reload. The AI interaction uses a scripted response. Compile maps choices to prebuilt variants of Little Worlds. The exploration option adds a collect-and-reach objective in the same level.
