@@ -7,9 +7,19 @@ export const demoMechanic = {
 };
 
 export const startingPoints = [
-  { question: 'Target platform', answer: 'Web browser', aspect: 'Platform' },
-  { question: 'Visual style', answer: 'Pixel art', aspect: 'Art' },
+  { question: 'Target platform', answer: 'Web browser', aspect: 'implementation' },
+  { question: 'Visual style', answer: 'Pixel art', aspect: 'design' },
 ];
+
+export const aspects = [
+  { id: 'all', title: 'All' },
+  { id: 'design', title: 'Design' },
+  { id: 'implementation', title: 'Implementation' },
+];
+
+export function matchesAspect(item, aspect) {
+  return aspect === 'all' || item.aspect === 'shared' || item.aspect === aspect;
+}
 
 export const questions = [
   {
@@ -17,7 +27,7 @@ export const questions = [
     title: 'Core mechanic',
     prompt: 'How should the player interact with the world?',
     stage: 'Shape',
-    aspect: 'Gameplay',
+    aspect: 'design',
     critical: true,
     options: [
       {
@@ -45,7 +55,7 @@ export const questions = [
     title: 'Level design',
     prompt: 'What shape should the first level take?',
     stage: 'Build',
-    aspect: 'Gameplay',
+    aspect: 'design',
     options: [
       { name: 'Gentle climb', summary: 'A short climb that teaches the jump.', gains: 'Easy to learn by playing.', costs: 'Limited replay value.', undo: 'Low — swap the platform layout.' },
       { name: 'Long jumps', summary: 'Fewer platforms with wider gaps.', gains: 'Makes timing matter.', costs: 'Mistakes carry more weight.', undo: 'Low — shorten the gaps.' },
@@ -53,11 +63,19 @@ export const questions = [
     ],
   },
   {
+    id: 'fall-recovery', parent: 'level', title: 'Fall recovery', stage: 'Build', aspect: 'implementation',
+    prompt: 'Where does the player respawn after falling?',
+    options: [
+      { name: 'Back to the start', summary: 'Falling sends the player to the first platform.', gains: 'One spawn point to maintain.', costs: 'Players repeat jumps they already made.', undo: 'Low — keep the same route.' },
+      { name: 'Last platform', summary: 'Respawn on the last platform the player landed on.', gains: 'Keeps practice focused on the next jump.', costs: 'The game needs to remember the last landing.', undo: 'Low — restore the original spawn point.' },
+    ],
+  },
+  {
     id: 'progression',
     title: 'Progression',
     prompt: 'What should mark the end of a run?',
     stage: 'Detail',
-    aspect: 'Gameplay',
+    aspect: 'design',
     options: [
       { name: 'Reach the beacon', summary: 'One clear destination.', gains: 'The player can see where to go.', costs: 'One reason to play again.', undo: 'Low — add another objective later.' },
       { name: 'Collect three stars', summary: 'A reason to visit every platform.', gains: 'Rewards exploring the route.', costs: 'Adds a count to track.', undo: 'Low — remove the pickups.' },
@@ -66,7 +84,7 @@ export const questions = [
 ];
 
 export const gameType = {
-  id: 'game-type', title: 'Game type', stage: 'Direction', aspect: 'Gameplay', critical: true,
+  id: 'game-type', title: 'Game type', stage: 'Direction', aspect: 'shared', critical: true,
   prompt: 'What kind of game are we building?',
   options: [
     { name: 'Side-view platformer', summary: 'Jump across a short route to a beacon.', gains: 'One clear path and a familiar jump.', costs: 'Exploration is mostly left to right.', undo: 'High — changes movement and level layout.' },
@@ -76,21 +94,37 @@ export const gameType = {
 
 const adventureQuestions = [
   {
-    id: 'adventure-movement', title: 'Movement', stage: 'Shape', prompt: 'How should the explorer get around?',
+    id: 'adventure-movement', title: 'Movement', stage: 'Shape', aspect: 'design', prompt: 'How should the explorer get around?',
     options: [
       { name: 'Walk', summary: 'Explore the island at a steady pace.', gains: 'Easy to steer around trees.', costs: 'Long routes take more time.', undo: 'Low — adjust the walking speed.' },
       { name: 'Walk and sprint', summary: 'Hold Shift or use Sprint to move faster.', gains: 'Get across the island faster.', costs: 'Tighter turns take more care.', undo: 'Low — walking remains available.' },
     ],
   },
   {
-    id: 'adventure-map', title: 'Island layout', stage: 'Build', prompt: 'Where should the route take the explorer?',
+    id: 'adventure-map', title: 'Island layout', stage: 'Build', aspect: 'design', prompt: 'Where should the route take the explorer?',
     options: [
       { name: 'Woodland clearing', summary: 'Find the gate past a cluster of trees.', gains: 'Landmarks make the island easy to learn.', costs: 'One small area to explore.', undo: 'Low — terrain is independent of movement.' },
       { name: 'River crossing', summary: 'Find the bridge and cross to the far bank.', gains: 'The bridge gives the journey a landmark.', costs: 'One narrow crossing channels the route.', undo: 'Low — swap the terrain preset.' },
     ],
   },
   {
-    id: 'adventure-goal', title: 'Quest', stage: 'Detail', prompt: 'What should the explorer do before leaving?',
+    id: 'adventure-trail', parent: 'adventure-map', title: 'Trail visibility', stage: 'Shape', aspect: 'design',
+    prompt: 'How much help should the explorer get finding the gate?',
+    options: [
+      { name: 'Marked trail', summary: 'A dirt path shows the way to the gate.', gains: 'The route is readable on a small screen.', costs: 'Players have fewer reasons to look around.', undo: 'Low — hide the path without changing the island.' },
+      { name: 'Explore freely', summary: 'Look for the gate using terrain and landmarks.', gains: 'Finding your way becomes part of the game.', costs: 'Players may take longer to find the crossing.', undo: 'Low — bring back the path.' },
+    ],
+  },
+  {
+    id: 'adventure-collision', parent: 'adventure-map', title: 'Tree collision', stage: 'Build', aspect: 'implementation',
+    prompt: 'Which part of a tree should block movement?',
+    options: [
+      { name: 'Whole tile', summary: 'The player walks around each tree tile.', gains: 'Collision follows the tile grid.', costs: 'The visible space under the canopy still blocks movement.', undo: 'Low — change the collision footprint.' },
+      { name: 'Trunk only', summary: 'The player can walk under the canopy around the trunk.', gains: 'More usable space between trees.', costs: 'Smaller collision boundaries take more playtesting.', undo: 'Low — restore tile collision.' },
+    ],
+  },
+  {
+    id: 'adventure-goal', title: 'Quest', stage: 'Detail', aspect: 'design', prompt: 'What should the explorer do before leaving?',
     options: [
       { name: 'Reach the gate', summary: 'Follow the trail to the gate.', gains: 'Start playing with a single clear goal.', costs: 'Little reason to leave the main route.', undo: 'Low — an objective can be added later.' },
       { name: 'Find the three gems', summary: 'Collect every gem to unlock the gate.', gains: 'Rewards exploring different corners.', costs: 'The player needs to track what is left.', undo: 'Low — remove the collection requirement.' },

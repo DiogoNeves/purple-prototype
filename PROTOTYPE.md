@@ -19,6 +19,8 @@ Use **Add an option** in Trade-offs to name a variant and choose its playable pr
 
 Click a bullet to zoom into a section or question. The chevron expands it in place. Use breadcrumbs to return to a parent.
 
+Use **All**, **Design**, or **Implementation** to change which questions the outline shows. Zoom into **Island layout** and switch aspects to compare **Trail visibility** with **Tree collision**, with the chosen layout in view. **Next question** looks for an unanswered decision in the active aspect. The Notebook and game build use the whole project.
+
 ## Keyboard controls
 
 - **Tab** and **Shift+Tab** move through the workspace. **Enter** or **Space** activates the focused button.

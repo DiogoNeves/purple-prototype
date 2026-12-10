@@ -8,6 +8,8 @@ Little Worlds starts as a playable three.js platformer. Try and choose an **Isom
 
 **Add an option** creates a named variant based on a working preset. The browser saves options, decisions and the compiled build locally. Notebook exports the active choices and Ask AI uses a scripted response.
 
+Use **All**, **Design**, and **Implementation** to change which questions are visible. Zoom into **Island layout** to see the same chosen layout alongside Trail visibility or Tree collision. Next question follows the active aspect.
+
 ## Next design session
 
 Review the game-type branch, zooming, and option entry on desktop and phone. The app retains the inactive branch's choices when switching game type. The MADR research and the meaning of multiplayer remain open. The Notebook export is still a Markdown sketch.

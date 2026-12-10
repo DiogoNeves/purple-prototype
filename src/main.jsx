@@ -6,7 +6,7 @@ import {
   BookOpen, Check, ChevronDown, ChevronRight, FlaskConical, Hammer,
   Minus, Plus, Scale, Sparkles, Undo2, Workflow, X,
 } from 'lucide-react';
-import { buildQuestions, demoMechanic, gameType, notebookText, resolveBuild, startingPoints } from './decisions';
+import { aspects, buildQuestions, demoMechanic, gameType, matchesAspect, notebookText, resolveBuild, startingPoints } from './decisions';
 import cover from './little-worlds.jpg';
 
 const Game = lazy(() => import('./game'));
@@ -27,6 +27,12 @@ function readProject() {
 }
 
 const outlineRows = () => [...document.querySelectorAll('#decisions .outline-row')];
+const sectionFor = item => item.id === gameType.id ? sections[0] : sections[1];
+
+function inAspect(item, aspect, questions) {
+  return matchesAspect(item, aspect) ||
+    questions.some(child => child.parent === item.id && matchesAspect(child, aspect));
+}
 
 function projectQuestions(choices, additions) {
   const types = [...gameType.options, ...(additions[gameType.id] ?? [])];
@@ -115,6 +121,7 @@ function App() {
   const [focused, setFocused] = useState('game-type');
   const [expanded, setExpanded] = useState(null);
   const [zoom, setZoom] = useState(null);
+  const [aspect, setAspect] = useState('all');
   const [folded, setFolded] = useState({});
   const [choices, setChoices] = useState(saved.choices ?? {});
   const [additions, setAdditions] = useState(saved.additions ?? {});
@@ -138,14 +145,17 @@ function App() {
   const lastOutlineControl = useRef(null);
   const activeTool = useRef(null);
   const pendingFocus = useRef(null);
-  const addOption = useRef(null);
   const questions = projectQuestions(choices, additions);
+  const visibleQuestions = questions.filter(item => inAspect(item, aspect, questions));
+  const visibleStartingPoints = startingPoints.filter(item => matchesAspect(item, aspect));
   const previewQuestions = projectQuestions(build.choices, additions);
   const question = questions.find(({ id }) => id === focused);
   const ready = questions.filter(item => choices[item.id] !== undefined).length;
   const zoomedQuestion = questions.find(item => item.id === zoom);
   const zoomedSection = sections.find(item => item.id === zoom);
-  const parentSection = zoomedQuestion?.id === gameType.id ? sections[0] : sections[1];
+  const parentSection = zoomedQuestion ? sectionFor(zoomedQuestion) : null;
+  const parentQuestion = questions.find(item => item.id === zoomedQuestion?.parent);
+  const currentSection = zoomedSection ?? parentSection;
 
   useLayoutEffect(() => {
     if (!pendingFocus.current) return;
@@ -229,15 +239,27 @@ function App() {
   function nextQuestion() {
     const currentIndex = questions.indexOf(question);
     const ordered = [...questions.slice(currentIndex + 1), ...questions.slice(0, currentIndex + 1)];
-    const next = ordered.find(item => choices[item.id] === undefined);
+    const next = ordered.find(item => matchesAspect(item, aspect) && choices[item.id] === undefined);
     if (next) {
       pendingFocus.current = `${next.id}-question`;
-      const section = next.id === gameType.id ? 'direction' : 'gameplay';
-      if (zoom && zoom !== section && zoom !== next.id) setZoom(section);
+      const section = sectionFor(next).id;
+      if (zoom && zoom !== section && zoom !== next.id && zoom !== next.parent) setZoom(section);
       setFolded(previous => ({ ...previous, [section]: false }));
       inspect(next);
     } else {
-      setStatus('You’re at the last open question.');
+      setStatus('No open questions in this view.');
+    }
+  }
+
+  function selectAspect(next) {
+    setAspect(next);
+    setStatus('');
+    if (question && !inAspect(question, next, questions)) {
+      setTool(null);
+      setEditing(false);
+    }
+    if (zoomedQuestion && !inAspect(zoomedQuestion, next, questions)) {
+      setZoom(parentQuestion && inAspect(parentQuestion, next, questions) ? parentQuestion.id : parentSection.id);
     }
   }
 
@@ -293,7 +315,9 @@ function App() {
     const questionId = `${item.id}-question`;
     const optionsId = `${item.id}-options`;
     const runExperiment = () => runGame('Experiment', { ...choices, [item.id]: selected });
+    const followUps = visibleQuestions.filter(question => question.parent === item.id);
     return <li key={item.id} className="decision" onKeyDown={event => {
+      if (event.defaultPrevented || event.target.closest('.decision') !== event.currentTarget) return;
       if (event.key === 'Escape' && active && editing) {
         event.preventDefault();
         setEditing(false);
@@ -310,7 +334,7 @@ function App() {
       }
     }}>
       <div className="decision-row">
-        {!zoomedQuestion && <button className={chosen ? 'zoom-bullet chosen-bullet' : 'zoom-bullet'}
+        {zoom !== item.id && <button className={chosen ? 'zoom-bullet chosen-bullet' : 'zoom-bullet'}
           aria-label={`Zoom into ${item.title}`} onClick={() => changeZoom(item.id)}>{chosen && <Check />}</button>}
         <button id={questionId} className="question outline-row" aria-expanded={open} aria-controls={open ? optionsId : undefined}
           aria-describedby="outline-keys" aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Home End Control+Space"
@@ -366,6 +390,9 @@ function App() {
         </>}
         {status && <p className="status" role="status">{status}</p>}
       </section>}
+      {followUps.length > 0 && <ul className="decision-branch follow-ups" aria-label={`${item.title} follow-ups`} role="list">
+        {followUps.map(renderQuestion)}
+      </ul>}
     </li>;
   }
 
@@ -383,15 +410,16 @@ function App() {
           if (!zoom || event.defaultPrevented || event.ctrlKey || event.shiftKey) return;
           if ((event.altKey || event.metaKey) && event.code === 'Comma') {
             event.preventDefault();
-            changeZoom(zoomedQuestion ? parentSection.id : null, `${zoom}-${zoomedQuestion ? 'question' : 'section'}`);
+            changeZoom(parentQuestion?.id ?? parentSection?.id ?? null, `${zoom}-${zoomedQuestion ? 'question' : 'section'}`);
           }
         }}
         onFocusCapture={event => {
-          if (!event.target.closest('.preview-link')) lastOutlineControl.current = event.target;
+          if (!event.target.closest('.preview-link, .aspect-switch')) lastOutlineControl.current = event.target;
         }}>
         {zoom && <nav className="outline-path" aria-label="Outline breadcrumbs">
-          <button className="quiet" onClick={() => changeZoom(null, `${zoomedSection?.id ?? parentSection.id}-section`)}>Little Worlds</button>
+          <button className="quiet" onClick={() => changeZoom(null, `${currentSection.id}-section`)}>Little Worlds</button>
           {zoomedQuestion && <><ChevronRight /><button className="quiet" onClick={() => changeZoom(parentSection.id, `${zoom}-question`)}>{parentSection.title}</button></>}
+          {parentQuestion && <><ChevronRight /><button className="quiet" onClick={() => changeZoom(parentQuestion.id, `${zoom}-question`)}>{parentQuestion.title}</button></>}
         </nav>}
         <div className={zoom ? 'project zoomed-project' : 'project'}>
           {!zoom && <img src={cover} alt="" width="136" height="132" />}
@@ -400,10 +428,17 @@ function App() {
             {zoomedQuestion && <p>{zoomedQuestion.prompt}</p>}
           </div>
         </div>
+        <fieldset className="aspect-switch">
+          <legend className="visually-hidden">Aspect</legend>
+          {aspects.map(({ id, title }) => <label key={id}>
+            <input className="visually-hidden" type="radio" name="aspect" value={id} checked={aspect === id} onChange={() => selectAspect(id)} />
+            <span>{title}</span>
+          </label>)}
+        </fieldset>
         <a className="preview-link" href="#preview">Game preview <ChevronDown /></a>
         <p id="outline-keys" className="visually-hidden">Use Up and Down to move through the outline, Right to expand and Left to collapse. Use Command or Alt plus period to zoom in.</p>
         <ul className="decision-list" role="list">
-          {sections.filter(section => !zoom || section.id === (zoomedSection ?? parentSection).id).map(section => {
+          {sections.filter(section => !zoom || section.id === currentSection.id).map(section => {
             const branchOpen = Boolean(zoom) || !folded[section.id];
             const SectionCaret = branchOpen ? ChevronDown : ChevronRight;
             const updateBranch = open => setFolded(previous => ({ ...previous, [section.id]: !open }));
@@ -423,11 +458,11 @@ function App() {
                   }}><SectionCaret /> {section.title}</button>
               </div>}
               {branchOpen && <ul className={zoom ? 'decision-branch zoomed-branch' : 'decision-branch'} role="list">
-                {section.id === 'direction' && !zoomedQuestion && startingPoints.map(({ question, answer }) =>
+                {section.id === 'direction' && !zoomedQuestion && visibleStartingPoints.map(({ question, answer }) =>
                   <li className="fixed" key={question}><span className="rail-dot" /><span className="done"><Check /></span><span>{question}: <strong>{answer}</strong></span></li>,
                 )}
-                {questions.filter(item => zoomedQuestion ? item.id === zoomedQuestion.id :
-                  (item.id === gameType.id) === (section.id === 'direction')).map(renderQuestion)}
+                {visibleQuestions.filter(item => zoomedQuestion ? item.id === zoomedQuestion.id :
+                  !item.parent && sectionFor(item) === section).map(renderQuestion)}
               </ul>}
             </li>;
           })}
@@ -444,7 +479,8 @@ function App() {
         }}>
         <button className="quiet back-to-outline" onClick={returnToOutline}><ChevronRight /> Back to decisions</button>
         <h2 id="preview-title">{build.kind}</h2>
-        <p className="prompt">{previewQuestions.map(item => item.options[build.choices[item.id] ?? 0]?.name).filter(Boolean).join(' · ')}</p>
+        <p className="prompt">{previewQuestions.filter(item => !item.parent || build.choices[item.id] !== undefined)
+          .map(item => item.options[build.choices[item.id] ?? 0]?.name).filter(Boolean).join(' · ')}</p>
         <Suspense fallback={<p role="status">Loading game…</p>}><Game key={run} decisions={build.recipes} /></Suspense>
       </section>
     </main>

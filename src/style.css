@@ -50,11 +50,22 @@ h1, h2 { margin: 0; font: 600 2.35rem/1 "Crimson Pro", Georgia, serif; letter-sp
 .project p { margin: 7px 0 0; color: var(--muted); font-style: italic; font-size: clamp(.98rem, 1.45vw, 1.5rem); }
 .outline-path { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: .9rem; }
 .outline-path .quiet { min-height: 44px; color: var(--purple); }
+.outline-path { flex-wrap: wrap; }
 .zoomed-project { margin: 8px 0 22px; }
+.aspect-switch {
+  display: flex; flex-wrap: wrap; width: fit-content; min-width: 0; max-width: 100%;
+  gap: 3px; margin: 0 0 16px; padding: 3px; border: 1px solid var(--border);
+  border-radius: 16px; background: var(--surface); font-size: .9rem;
+}
+.aspect-switch label { cursor: pointer; }
+.aspect-switch label span { display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 12px; color: var(--muted); }
+.aspect-switch input:checked + span { color: #4731ac; background: var(--selected); font-weight: 650; }
+.aspect-switch input:focus-visible + span { outline: 2px solid var(--purple); outline-offset: 1px; }
 .decision-list, .decision-branch { margin: 0; padding: 0; list-style: none; }
 .decision-list { font-size: clamp(1.02rem, 1.45vw, 1.5rem); }
 .outline-section + .outline-section { margin-top: .65em; }
 .decision-branch:not(.zoomed-branch) { margin-left: 16px; padding-left: 7px; border-left: 1px solid var(--border); }
+.decision-branch.follow-ups { margin-left: 25px; }
 .section-row { display: grid; grid-template-columns: auto 1fr; align-items: center; }
 .section-title { border: 0; padding: 0 6px; text-align: left; min-height: 44px; background: transparent; font-weight: 650; border-radius: 8px; }
 .section-title svg { width: .75em; color: var(--muted); }
@@ -170,6 +181,8 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--s
   .decision-tools { padding-right: 0; }
   .decision-tools .icon-button { width: 36px; }
   .decision-branch:not(.zoomed-branch) { margin-left: 10px; }
+  .aspect-switch { margin-bottom: 6px; }
+  .aspect-switch label span { padding-inline: 10px; }
   .decision-card { margin-left: 0; }
   .preview { position: static; scroll-margin-top: 10px; }
   .preview-link { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; color: var(--purple); font-size: .92rem; }

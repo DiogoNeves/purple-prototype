@@ -23,6 +23,7 @@ export default function Game({ decisions }) {
   const canDash = decisions.mechanic === 1;
   const exploration = decisions.mechanic === 2;
   const canDoubleJump = decisions.mechanic === 3;
+  const useCheckpoint = decisions['fall-recovery'] === 1;
   const starsMode = decisions.progression === 1 || exploration;
   const layout = routes[decisions.level ?? 0];
 
@@ -81,6 +82,8 @@ export default function Game({ decisions }) {
 
     let x = -4.35;
     let y = layout[0][1];
+    let spawnX = x;
+    let spawnY = y;
     let dy = 0;
     let grounded = true;
     let finished = false;
@@ -116,12 +119,16 @@ export default function Game({ decisions }) {
             grounded = true;
             dashAvailable = true;
             airJumpAvailable = canDoubleJump;
+            if (useCheckpoint && top !== layout[0][1]) {
+              spawnX = platformX;
+              spawnY = top;
+            }
             break;
           }
         }
         if (y < -3.4 || Math.abs(x) > 6.5) {
-          x = -4.35;
-          y = layout[0][1];
+          x = spawnX;
+          y = spawnY;
           dy = 0;
           grounded = true;
           dashAvailable = true;
@@ -172,7 +179,7 @@ export default function Game({ decisions }) {
       renderer.dispose();
       input.current.clear();
     };
-  }, [adventure, canDash, canDoubleJump, decisions, layout, restart, starsMode]);
+  }, [adventure, canDash, canDoubleJump, decisions, layout, restart, starsMode, useCheckpoint]);
 
   function keyboard(event, down) {
     const action = (adventure ? adventureKeys : platformerKeys)[event.key];
@@ -211,7 +218,7 @@ export default function Game({ decisions }) {
       <span role="status">{keyboardActive ? 'Keyboard in game · Esc for decisions' : ''}</span>
     </div>
     {adventure
-      ? <p className="controls-hint">Arrow keys to walk{canSprint && ', hold Shift to sprint'}. {decisions['adventure-goal'] === 1 ? 'Find three gems to open the gate.' : 'Follow the trail to the gate.'}</p>
+      ? <p className="controls-hint">Arrow keys to walk{canSprint && ', hold Shift to sprint'}. {decisions['adventure-goal'] === 1 ? 'Find three gems to open the gate.' : decisions['adventure-trail'] === 1 ? 'Find the gate.' : 'Follow the trail to the gate.'}</p>
       : <p className="controls-hint">Arrow keys to move, Space to jump{canDash && ', Shift to dash'}.{canDoubleJump && ' Jump again in mid-air.'}{starsMode && ' Collect the stars.'}</p>}
     <div className="game-controls">
       {adventure ? <div className="direction-pad" role="group" aria-label="Walk">

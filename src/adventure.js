@@ -14,6 +14,8 @@ export function playAdventure(container, renderer, input, decisions, setMessage)
   const river = decisions['adventure-map'] === 1;
   const sprint = decisions['adventure-movement'] === 1;
   const collecting = decisions['adventure-goal'] === 1;
+  const showTrail = decisions['adventure-trail'] !== 1;
+  const trunkOnly = decisions['adventure-collision'] === 1;
   const trees = river ? riverTrees : clearingTrees;
   const obstacles = new Set(trees.map(([x, z]) => z * size + x));
   const scene = new THREE.Scene();
@@ -37,7 +39,7 @@ export function playAdventure(container, renderer, input, decisions, setMessage)
   for (let z = 0; z < size; z++) {
     for (let x = 0; x < size; x++) {
       const water = river && x === 4;
-      const path = trail.some(tile => isAt(tile, [x, z]));
+      const path = showTrail && trail.some(tile => isAt(tile, [x, z]));
       const shade = (x + z * 3) % 4;
       const grass = ['#567b57', '#5e865b', '#66895d', '#60845a'][shade];
       box(scene, water ? '#527a9d' : '#554461', x, -0.35, z, 1, 0.6, 1);
@@ -79,8 +81,10 @@ export function playAdventure(container, renderer, input, decisions, setMessage)
   function canWalk(nextX, nextZ) {
     const column = Math.round(nextX);
     const row = Math.round(nextZ);
+    const hitsTree = obstacles.has(row * size + column) &&
+      (!trunkOnly || Math.hypot(nextX - column, nextZ - row) < 0.26);
     return column >= 0 && column < size && row >= 0 && row < size &&
-      !obstacles.has(row * size + column) && (!river || column !== 4 || onBridge(row));
+      !hitsTree && (!river || column !== 4 || onBridge(row));
   }
 
   function animate(time) {

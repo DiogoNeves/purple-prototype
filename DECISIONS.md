@@ -63,3 +63,13 @@ On the keyboard, arrow keys navigate questions and options, and Tab reaches the 
 **Decision** — Start with the side-view platformer. Choosing the isometric adventure opens a different set of follow-up questions. Keep both sets of choices so switching game type is reversible. Named options extend the outline using playable presets. Experiments apply a draft to the preview, while Compile saves a build from the chosen options. Save the options, choices and compiled build in the browser.
 
 **Consequences** — The two builds have different controls, level layouts and goals. Presets keep each option playable within the fixture. A bullet zooms into its branch and breadcrumbs return to the parent. The game signals when it has keyboard focus and Escape returns to the decision row.
+
+## 0007 — Show different questions by aspect
+
+**Accepted · 2026-12-10**
+
+**Context** — Design and implementation questions can apply to the same part of the game. A zoomed branch needs to support both perspectives.
+
+**Decision** — Offer All, Design and Implementation as views of one outline. Keep shared decisions and parents of visible follow-ups in view. Preserve zoom where its subject remains visible and move to the closest visible parent otherwise. Scope Next question to the active aspect.
+
+**Consequences** — The views share choices and drafts. The compiled game and Notebook still draw from the whole active project. Trail visibility and tree collision demonstrate the two perspectives within Island layout.
