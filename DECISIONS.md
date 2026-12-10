@@ -31,3 +31,25 @@ One short record per consequential choice. Use a numbered heading, status and da
 **Decision** — Start with fixture data in code and expose selected decisions through a Markdown Notebook and download. Treat the exported headings and trade-off bullets as a format sketch.
 
 **Consequences** — The demo can change quickly. Import, disk writes, stable IDs in the file format, and round-tripping can wait until the experience needs them.
+
+## 0004 — Offer two game preview sizing modes
+
+**Proposed · 2026-12-09**
+
+**Context** — The game-first layout gives the current iteration a resizable pane beside the decision workspace. Some games can reframe as the pane changes shape. Others need a fixed aspect ratio to preserve the intended view.
+
+**Decision** — Let the user switch between **Fit to frame**, which preserves the game's intended aspect ratio, and **Fill pane**, which lets a compatible game reframe to the available space. The divider controls how much space the preview gets. The sizing mode controls how the game uses that space.
+
+**Consequences** — Fit to frame can leave margins around the game. Fill pane depends on the game adapting its framing. Keep any extra space clear for now and revisit other panels when there is a use for them. The per-game default is still open.
+
+## 0005 — Show decision details on request
+
+**Accepted · 2026-12-10**
+
+**Context** — A standing details panel competes with the outline and the game for attention. The default workspace should feel clean and calm.
+
+**Decision** — Put icon buttons for Trade-offs, Experiment and Ask AI on each question row. Open one dismissible card below its question and keep the game in its own preview. Preserve the draft selection when the card closes.
+
+**Consequences** — Opening details takes an action, and an open card takes space in the outline. The game stays beside the outline on desktop and stacks below it on phones, with links between decisions and play.
+
+On the keyboard, arrow keys navigate questions and options, and Tab reaches the row tools. Opening a card with the keyboard moves focus into it. Escape closes it and returns focus to the tool.

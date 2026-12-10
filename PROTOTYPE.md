@@ -13,6 +13,14 @@ Purple is a way to make and test decisions while developing a project. Use this 
 
 ## Starting loop
 
-Open **Core mechanic**, compare **Run and jump** with **Run, jump and dash**, and try one in **Run experiment**. Choose an option when ready, move to the next question, or **Compile** to play the current set of choices. Open **Notebook** to inspect or download the Markdown. In **Core mechanic**, click **Add an option** to watch **Double jump** type itself into the list. When the row is ready, compare its trade-offs or try it in the game.
+Open **Trade-offs** on the **Core mechanic** row, compare **Run and jump** with **Run, jump and dash**, and select **Run experiment** to try one in the game preview. Close or reopen the card as you work. Choose an option when ready, move to the next question, or **Compile** to play the current set of choices. Open **Notebook** to inspect or download the Markdown. In the **Core mechanic** trade-offs card, select **Add an option** to watch **Double jump** type itself into the list.
 
 Decisions reset on reload. The AI interaction uses a scripted response. Compile maps choices to prebuilt variants of Little Worlds. The exploration option adds a collect-and-reach objective in the same level.
+
+## Keyboard controls
+
+- **Tab** and **Shift+Tab** move through the workspace. **Enter** or **Space** activates the focused button.
+- On a question, **↑/↓** move between visible questions and **Home/End** jump to the first or last. **→/←** expand and collapse options. **Ctrl+Space** toggles expansion, and **⌘/Ctrl+↓/↑** expands or collapses.
+- Press **→** again on an expanded question to enter its options. **↑/↓** move through options, **Enter** selects a draft, and **←** returns to the question.
+- Open a tool with **Enter** to move into its card. **Esc** dismisses the card and returns focus to the tool. It also closes expanded options when focus is inside them.
+- Tab to the game surface to play with the arrow keys and Space. Tab again to reach the game buttons.

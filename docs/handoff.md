@@ -4,9 +4,9 @@ Read [AGENTS.md](../AGENTS.md), [the prototype goals](../PROTOTYPE.md), [the dec
 
 ## What works
 
-Little Worlds is a playable three.js fixture. In **Core mechanic**, compare two options, run an experiment, choose one, and compile. The desktop layout keeps the decision outline beside the game. The phone layout stacks both panels and has touch controls. Notebook can export the current choices as Markdown.
+Little Worlds is a playable three.js fixture. Use the tool icons on the **Core mechanic** row to open a card for trade-offs, experiments or Ask AI. Close the card and reopen it from the same row. The desktop layout keeps a playable preview beside the outline. The phone layout stacks them and has links between decisions and play as well as touch controls. Notebook can export the current choices as Markdown.
 
-Click **Add an option** and watch a new row type out **Double jump**. Once it is ready, compare its trade-offs, try it in the game, choose it, and compile it. This is scripted. Choices reset on reload. The AI response is canned and Compile applies prebuilt game variants.
+Open **Trade-offs** and select **Add an option** to watch a new row type out **Double jump**. Once it is ready, compare its trade-offs, try it in the game, choose it, and compile it. This is scripted. Choices reset on reload. The AI response is canned and Compile applies prebuilt game variants.
 
 ## Next design session
 
