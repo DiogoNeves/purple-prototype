@@ -120,6 +120,9 @@ h1, h2 { margin: 0; font: 600 2.35rem/1 "Crimson Pro", Georgia, serif; letter-sp
 }
 .panel-heading { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .preview { position: sticky; top: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; }
+.preview-trial { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; margin: -6px 0 8px; font-size: .88rem; }
+.preview-trial [role=status] { color: var(--muted); overflow-wrap: anywhere; }
+.preview-trial .quiet { color: var(--purple); min-height: 44px; }
 .preview-link { display: none; }
 .back-to-outline, .game-keyboard { font-size: .84rem; color: var(--muted); }
 .back-to-outline { min-height: 44px; margin-bottom: 4px; }

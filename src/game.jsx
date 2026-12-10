@@ -48,6 +48,7 @@ export default function Game({ decisions }) {
         stop();
         renderer.domElement.remove();
         renderer.dispose();
+        renderer.forceContextLoss();
         input.current.clear();
       };
     }
@@ -177,6 +178,7 @@ export default function Game({ decisions }) {
         object.material?.dispose();
       });
       renderer.dispose();
+      renderer.forceContextLoss();
       input.current.clear();
     };
   }, [adventure, canDash, canDoubleJump, decisions, layout, restart, starsMode, useCheckpoint]);

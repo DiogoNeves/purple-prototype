@@ -1,7 +1,7 @@
 import '@fontsource/crimson-pro/latin-600.css';
 import './style.css';
 import { createRoot } from 'react-dom/client';
-import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen, Check, ChevronDown, ChevronRight, FlaskConical, Hammer,
   Minus, Plus, Scale, Sparkles, Undo2, Workflow, X,
@@ -127,20 +127,12 @@ function App() {
   const [additions, setAdditions] = useState(saved.additions ?? {});
   const [editing, setEditing] = useState(false);
   const [drafts, setDrafts] = useState({});
+  const [trial, setTrial] = useState(null);
   const [tool, setTool] = useState(null);
   const [notebook, setNotebook] = useState(false);
-  const [build, setBuild] = useState(() => {
-    const selections = saved.compiled ?? {};
-    const items = projectQuestions(selections, saved.additions ?? {});
-    return {
-      kind: saved.compiled ? 'Compiled preview' : 'Current preview',
-      choices: selections, recipes: resolveBuild(items, selections),
-    };
-  });
   const [run, setRun] = useState(0);
   const [status, setStatus] = useState('');
   const [aiReplies, setAiReplies] = useState({});
-  const savedCompile = useRef(saved.compiled);
   const preview = useRef(null);
   const lastOutlineControl = useRef(null);
   const activeTool = useRef(null);
@@ -148,7 +140,11 @@ function App() {
   const questions = projectQuestions(choices, additions);
   const visibleQuestions = questions.filter(item => inAspect(item, aspect, questions));
   const visibleStartingPoints = startingPoints.filter(item => matchesAspect(item, aspect));
-  const previewQuestions = projectQuestions(build.choices, additions);
+  const previewChoices = trial ? { ...choices, [trial]: drafts[trial] } : choices;
+  const previewQuestions = projectQuestions(previewChoices, additions);
+  const trialOption = previewQuestions.find(item => item.id === trial)?.options[drafts[trial]];
+  const recipeKey = JSON.stringify(resolveBuild(previewQuestions, previewChoices));
+  const recipes = useMemo(() => JSON.parse(recipeKey), [recipeKey]);
   const question = questions.find(({ id }) => id === focused);
   const ready = questions.filter(item => choices[item.id] !== undefined).length;
   const zoomedQuestion = questions.find(item => item.id === zoom);
@@ -164,13 +160,12 @@ function App() {
   });
 
   useEffect(() => {
-    if (build.kind === 'Compiled preview') savedCompile.current = build.choices;
     try {
-      localStorage.setItem(storageKey, JSON.stringify({ choices, additions, compiled: savedCompile.current }));
+      localStorage.setItem(storageKey, JSON.stringify({ choices, additions }));
     } catch {
       // The current project can still be played when browser storage is unavailable.
     }
-  }, [choices, additions, build]);
+  }, [choices, additions]);
 
   function addChoice(item, option) {
     pendingFocus.current = `${item.id}-option-${item.options.length}`;
@@ -209,18 +204,18 @@ function App() {
 
   function updateDraft(id, index) {
     setDrafts(previous => ({ ...previous, [id]: index }));
+    setTrial(index === (choices[id] ?? 0) ? null : id);
     setStatus('');
   }
 
   function setChoice(item, selected) {
     setChoices(previous => ({ ...previous, [item.id]: selected }));
+    setTrial(null);
     setStatus(`Chosen: ${item.options[selected].name}.`);
   }
 
-  function runGame(kind, decisions) {
-    setBuild({ kind, choices: decisions, recipes: resolveBuild(projectQuestions(decisions, additions), decisions) });
+  function restartPreview() {
     setRun(previous => previous + 1);
-    setStatus('');
     if (window.matchMedia('(max-width: 760px)').matches) {
       requestAnimationFrame(() => preview.current?.focus());
     }
@@ -314,7 +309,10 @@ function App() {
     const cardId = `${item.id}-details`;
     const questionId = `${item.id}-question`;
     const optionsId = `${item.id}-options`;
-    const runExperiment = () => runGame('Experiment', { ...choices, [item.id]: selected });
+    const runExperiment = () => {
+      updateDraft(item.id, selected);
+      restartPreview();
+    };
     const followUps = visibleQuestions.filter(question => question.parent === item.id);
     return <li key={item.id} className="decision" onKeyDown={event => {
       if (event.defaultPrevented || event.target.closest('.decision') !== event.currentTarget) return;
@@ -401,7 +399,10 @@ function App() {
       <div className="breadcrumbs"><span className="brand"><Workflow /> Decisions</span><span className="slash">/</span><span>Little Worlds</span></div>
       <div className="toolbar">
         <button className="quiet" aria-label="Notebook" onClick={() => setNotebook(true)}><BookOpen /><span>Notebook</span></button>
-        <button className="primary compile" onClick={() => runGame('Compiled preview', choices)}><Hammer /> Compile <span>· {2 + ready}</span></button>
+        <button className="primary compile" title="Restart the preview with chosen decisions" onClick={() => {
+          setTrial(null);
+          restartPreview();
+        }}><Hammer /> Compile <span>· {2 + ready}</span></button>
       </div>
     </header>
     <main className="workspace">
@@ -478,10 +479,17 @@ function App() {
           returnToOutline();
         }}>
         <button className="quiet back-to-outline" onClick={returnToOutline}><ChevronRight /> Back to decisions</button>
-        <h2 id="preview-title">{build.kind}</h2>
-        <p className="prompt">{previewQuestions.filter(item => !item.parent || build.choices[item.id] !== undefined)
-          .map(item => item.options[build.choices[item.id] ?? 0]?.name).filter(Boolean).join(' · ')}</p>
-        <Suspense fallback={<p role="status">Loading game…</p>}><Game key={run} decisions={build.recipes} /></Suspense>
+        <h2 id="preview-title">Live preview</h2>
+        <p className="prompt">{previewQuestions.filter(item => !item.parent || previewChoices[item.id] !== undefined)
+          .map(item => item.options[previewChoices[item.id] ?? 0]?.name).filter(Boolean).join(' · ')}</p>
+        {trialOption && <div className="preview-trial">
+          <span role="status">Trying {trialOption.name}</span>
+          <button className="quiet" onClick={() => {
+            setTrial(null);
+            preview.current?.focus({ preventScroll: true });
+          }}>Use chosen decisions</button>
+        </div>}
+        <Suspense fallback={<p role="status">Loading game…</p>}><Game key={`${run}:${recipeKey}`} decisions={recipes} /></Suspense>
       </section>
     </main>
     {notebook && <Notebook questions={questions} choices={choices} onClose={() => setNotebook(false)} />}

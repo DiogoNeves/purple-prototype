@@ -73,3 +73,13 @@ On the keyboard, arrow keys navigate questions and options, and Tab reaches the 
 **Decision** — Offer All, Design and Implementation as views of one outline. Keep shared decisions and parents of visible follow-ups in view. Preserve zoom where its subject remains visible and move to the closest visible parent otherwise. Scope Next question to the active aspect.
 
 **Consequences** — The views share choices and drafts. The compiled game and Notebook still draw from the whole active project. Trail visibility and tree collision demonstrate the two perspectives within Island layout.
+
+## 0008 — Keep the game preview live
+
+**Accepted · 2026-12-10**
+
+**Context** — The game needs to show the consequences of a decision while the user is considering it.
+
+**Decision** — Derive the preview from the chosen decisions and overlay the most recently selected draft as a temporary trial. Show which draft is under trial and let the user return to the chosen decisions. Restore the latest choices on reload. Compile now restarts the chosen build.
+
+**Consequences** — A change that affects the game starts a new run. Saving the draft already running preserves that run. Aspect changes also preserve the run. On phones, choosing an option leaves focus in the outline.

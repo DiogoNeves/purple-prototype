@@ -4,9 +4,9 @@ Read [AGENTS.md](../AGENTS.md), [the prototype goals](../PROTOTYPE.md), [the dec
 
 ## What works
 
-Little Worlds starts as a playable three.js platformer. Try and choose an **Isometric adventure** under **Game type** to reveal its movement, island and quest questions. **Compile** applies the chosen presets together. The phone layout stacks decisions and play and has a directional pad for the adventure. Click a bullet to zoom and use breadcrumbs to return. Escape returns from the preview to the last decision row.
+Little Worlds starts as a playable three.js platformer. Try and choose an **Isometric adventure** under **Game type** to reveal its movement, island and quest questions. The preview applies choices live and can try one draft at a time. The phone layout stacks decisions and play and has a directional pad for the adventure. Click a bullet to zoom and use breadcrumbs to return. Escape returns from the preview to the last decision row.
 
-**Add an option** creates a named variant based on a working preset. The browser saves options, decisions and the compiled build locally. Notebook exports the active choices and Ask AI uses a scripted response.
+**Add an option** creates a named variant based on a working preset. The browser saves options and decisions locally and rebuilds the preview from them on reload. Notebook exports the active choices and Ask AI uses a scripted response.
 
 Use **All**, **Design**, and **Implementation** to change which questions are visible. Zoom into **Island layout** to see the same chosen layout alongside Trail visibility or Tree collision. Next question follows the active aspect.
 
