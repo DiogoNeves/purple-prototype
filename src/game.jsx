@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp } from 'lucide-react';
 import * as THREE from 'three';
+import { platformerArt } from './platformer-art';
 import { playAdventure } from './adventure';
 
 const routes = [
@@ -30,20 +31,18 @@ export default function Game({ decisions, initialLevel }) {
 
   useEffect(() => {
     const container = surface.current;
-    let renderer;
-    try {
-      const canvas = document.createElement('canvas');
-      const context = canvas.getContext('webgl2', { alpha: false, antialias: !adventure });
-      if (!context) throw new Error('WebGL 2 unavailable');
-      renderer = new THREE.WebGLRenderer({ canvas, context });
-    } catch {
-      const frame = requestAnimationFrame(() => setMessage('This browser could not start the Three.js preview. WebGL 2 is required.'));
-      return () => cancelAnimationFrame(frame);
-    }
-
-    renderer.domElement.setAttribute('aria-label', 'Little Worlds game');
-    container.append(renderer.domElement);
+    const canvas = document.createElement('canvas');
+    canvas.setAttribute('aria-label', 'Little Worlds game');
+    canvas.classList.add('pixel-game');
     if (adventure) {
+      let renderer;
+      try {
+        renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
+      } catch {
+        const frame = requestAnimationFrame(() => setMessage('WebGL 2 is required for the adventure preview.'));
+        return () => cancelAnimationFrame(frame);
+      }
+      container.append(canvas);
       const stop = playAdventure(container, renderer, input, decisions, setMessage, level, () => {
         input.current.clear();
         setMessage('');
@@ -58,34 +57,11 @@ export default function Game({ decisions, initialLevel }) {
       };
     }
 
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#d2c2ee');
-    const camera = new THREE.OrthographicCamera(-6, 6, 3.2, -3.2, 0.1, 100);
-    camera.position.set(0, 3.25, 11);
-    camera.lookAt(0, 0.3, 0);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-
-    function box(size, color, position) {
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), new THREE.MeshBasicMaterial({ color }));
-      mesh.position.set(...position);
-      scene.add(mesh);
-      return mesh;
-    }
-
-    const player = box([0.38, 0.52, 0.38], '#4b2779', [-4, -0.9, 0]);
-    box([15, 0.15, 4], '#a793d0', [0, -2, -1.8]);
-    box([1, 1, 0.25], '#ffe9a7', [3.9, 2.5, -4]);
-    for (const [x, y, width] of layout) {
-      box([width, 0.34, 1.35], '#66548d', [x, y - 0.17, 0]);
-      box([width, 0.09, 1.39], '#82a990', [x, y - 0.045, 0]);
-    }
-
+    container.append(canvas);
+    const art = platformerArt(canvas, layout);
     const [goalX, goalY] = layout.at(-1);
-    box([0.12, 0.89, 0.12], '#61478e', [goalX + 0.2, goalY + 0.45, 0]);
-    const beacon = box([0.38, 0.32, 0.12], '#fff2a9', [goalX + 0.39, goalY + 0.77, 0]);
-    const stars = starsMode ? layout.slice(-3).map(([x, y]) => box([0.22, 0.22, 0.22], '#ffe27e', [x - 0.28, y + 0.48, 0])) : [];
-    stars.forEach(star => { star.rotation.z = Math.PI / 4; });
-
+    const stars = starsMode ? layout.slice(-3).map(([x, y]) => ({ x: x - 0.28, y: y + 0.48, visible: true })) : [];
+    let facing = 1;
     let x = -4.35;
     let y = layout[0][1];
     let spawnX = x;
@@ -141,7 +117,7 @@ export default function Game({ decisions, initialLevel }) {
           airJumpAvailable = canDoubleJump;
         }
         for (const star of stars) {
-          if (star.visible && Math.abs(x - star.position.x) < 0.34 && Math.abs(y + 0.26 - star.position.y) < 0.45) {
+          if (star.visible && Math.abs(x - star.x) < 0.34 && Math.abs(y + 0.26 - star.y) < 0.45) {
             star.visible = false;
             setMessage(`${stars.filter(object => !object.visible).length} / ${stars.length} stars`);
           }
@@ -151,39 +127,24 @@ export default function Game({ decisions, initialLevel }) {
           setMessage('You reached the beacon!');
         }
       }
-      player.position.set(x, y + 0.26, 0);
-      beacon.rotation.y = time * 0.0015;
-      renderer.render(scene, camera);
+      if (move) facing = Math.sign(move);
+      art.draw(x, y, move, facing, grounded, time, stars, goalX, goalY);
       frame = requestAnimationFrame(animate);
     }
 
     function resize() {
-      const width = container.clientWidth;
-      const height = container.clientHeight;
-      const horizontal = Math.max(5.3, width / height * 2.8);
-      const vertical = horizontal * height / width;
-      camera.left = -horizontal;
-      camera.right = horizontal;
-      camera.top = vertical;
-      camera.bottom = -vertical;
-      camera.updateProjectionMatrix();
-      renderer.setSize(width, height);
+      art.resize(container.clientWidth / container.clientHeight);
     }
     const observer = new ResizeObserver(resize);
     observer.observe(container);
+    resize();
     resize();
     frame = requestAnimationFrame(animate);
 
     return () => {
       observer.disconnect();
       cancelAnimationFrame(frame);
-      renderer.domElement.remove();
-      scene.traverse(object => {
-        object.geometry?.dispose();
-        object.material?.dispose();
-      });
-      renderer.dispose();
-      renderer.forceContextLoss();
+      canvas.remove();
       input.current.clear();
     };
   }, [level, adventure, canDash, canDoubleJump, decisions, layout, restart, starsMode, useCheckpoint]);

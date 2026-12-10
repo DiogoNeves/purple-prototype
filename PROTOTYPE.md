@@ -5,7 +5,7 @@ Purple is a way to make and test decisions while developing a project. Use this 
 - Explore the core primitives with Diogo as the flow takes shape. Move quickly enough to replace the implementation when a different approach helps test the idea.
 - Show where the flow helps someone iterate faster. Explore how the same flow could make multiplayer easier once Diogo has defined what multiplayer means for Purple.
 - Keep development work and a playable game visible together on a computer. Preserve both in a usable stacked layout on a phone.
-- Work with one or two fictional projects. Start with Little Worlds, a small three.js platformer. Use the game to expose a decision's consequence through play.
+- Work with one or two fictional projects. Start with Little Worlds, a small game with a canvas platformer and a three.js island adventure. Use the game to expose a decision's consequence through play.
 - Record short videos of specific flows once the interactions are clear. Start with compare → experiment → choose → compile and identify which additional flows are worth showing as the primitives evolve.
 - Develop with Codex on local and cloud machines. Keep setup reproducible, the preview easy to reach, and changes easy to review through screenshots or clips.
 - Make the project open source with a short, visual README. Review the public structure with Diogo as the project evolves.
