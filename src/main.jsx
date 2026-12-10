@@ -13,6 +13,7 @@ const Game = lazy(() => import('./game'));
 const gameplay = { id: 'gameplay', title: 'Gameplay' };
 const sections = [{ id: 'direction', title: 'Direction' }, gameplay];
 const storageKey = 'purple-little-worlds-v1';
+const listFormat = new Intl.ListFormat('en-GB');
 const tools = [
   { label: 'Trade-offs', icon: Scale },
   { label: 'Experiment', icon: FlaskConical },
@@ -124,7 +125,6 @@ function App() {
   const [additions, setAdditions] = useState(saved.additions ?? {});
   const [editing, setEditing] = useState(false);
   const [drafts, setDrafts] = useState({});
-  const [trial, setTrial] = useState(null);
   const [tool, setTool] = useState(null);
   const [notebook, setNotebook] = useState(false);
   const [run, setRun] = useState(0);
@@ -134,16 +134,17 @@ function App() {
   const lastOutlineControl = useRef(null);
   const activeTool = useRef(null);
   const pendingFocus = useRef(null);
-  const questions = buildQuestions(choices, additions);
+  const chosenQuestions = buildQuestions(choices, additions);
+  const previewChoices = { ...choices, ...drafts };
+  const questions = buildQuestions(previewChoices, additions);
   const visibleQuestions = questions.filter(item => inAspect(item, aspect, questions));
   const visibleStartingPoints = startingPoints.filter(item => matchesAspect(item, aspect));
-  const previewChoices = trial ? { ...choices, [trial]: drafts[trial] } : choices;
-  const previewQuestions = buildQuestions(previewChoices, additions);
-  const trialOption = previewQuestions.find(item => item.id === trial)?.options[drafts[trial]];
-  const recipeKey = JSON.stringify(resolveBuild(previewQuestions, previewChoices));
+  const trialOptions = questions.filter(item => Object.hasOwn(drafts, item.id))
+    .map(item => item.options[drafts[item.id]].name);
+  const recipeKey = JSON.stringify(resolveBuild(questions, previewChoices));
   const recipes = useMemo(() => JSON.parse(recipeKey), [recipeKey]);
   const question = questions.find(({ id }) => id === focused);
-  const ready = questions.filter(item => choices[item.id] !== undefined).length;
+  const ready = chosenQuestions.filter(item => choices[item.id] !== undefined).length;
   const zoomedQuestion = questions.find(item => item.id === zoom);
   const zoomedSection = sections.find(item => item.id === zoom);
   const currentSection = zoomedQuestion ? gameplay : zoomedSection;
@@ -200,20 +201,45 @@ function App() {
   }
 
   function updateDraft(id, index) {
-    setDrafts(previous => ({ ...previous, [id]: index }));
-    setTrial(index === (choices[id] ?? 0) ? null : id);
+    setDrafts(previous => {
+      const next = { ...previous, [id]: index };
+      if (index === (choices[id] ?? 0)) delete next[id];
+      return next;
+    });
     setStatus('');
   }
 
+  function draftedAncestors(item) {
+    return ancestorsOf(item, questions).filter(parent => Object.hasOwn(drafts, parent.id));
+  }
+
   function setChoice(item, selected) {
-    const nextChoices = { ...choices, [item.id]: selected };
-    const unlocked = buildQuestions(nextChoices, additions)
-      .filter(next => next.parent === item.id && !questions.some(current => current.id === next.id))
-      .map(next => next.title);
-    const followUps = unlocked.length ? ` Follow-up questions: ${new Intl.ListFormat('en-GB').format(unlocked)}.` : '';
-    setChoices(nextChoices);
-    setTrial(null);
-    setStatus(`Chosen: ${item.options[selected].name}.${followUps}`);
+    const parents = draftedAncestors(item);
+    const confirmed = Object.fromEntries(parents.map(parent => [parent.id, drafts[parent.id]]));
+    confirmed[item.id] = selected;
+    setChoices(previous => ({ ...previous, ...confirmed }));
+    setDrafts(previous => {
+      const next = { ...previous };
+      for (const id of Object.keys(confirmed)) delete next[id];
+      return next;
+    });
+    const names = parents.map(parent => parent.options[confirmed[parent.id]].name);
+    setStatus(`Chosen: ${listFormat.format([...names, item.options[selected].name])}.`);
+  }
+
+  function useChosenDecisions() {
+    const remainsVisible = item => chosenQuestions.some(chosen => chosen.id === item?.id && inAspect(chosen, aspect, chosenQuestions));
+    if (zoomedQuestion && !remainsVisible(zoomedQuestion)) {
+      setZoom(ancestors.findLast(remainsVisible)?.id ?? gameplay.id);
+    }
+    if (!remainsVisible(question)) {
+      setFocused(null);
+      setExpanded(null);
+      setTool(null);
+      setEditing(false);
+    }
+    setDrafts({});
+    setStatus('');
   }
 
   function restartPreview() {
@@ -297,7 +323,7 @@ function App() {
       } else if (!open) {
         inspect(item);
       } else if (!command) {
-        document.getElementById(`${item.id}-option-${drafts[item.id] ?? choices[item.id] ?? 0}`)?.focus();
+        document.getElementById(`${item.id}-option-${previewChoices[item.id] ?? 0}`)?.focus();
       }
       return;
     }
@@ -307,8 +333,10 @@ function App() {
   function renderQuestion(item) {
     const active = item.id === focused ? tool : null;
     const open = item.id === expanded && !active;
-    const chosen = item.options[choices[item.id]];
-    const selected = drafts[item.id] ?? choices[item.id] ?? 0;
+    const isDraft = Object.hasOwn(drafts, item.id);
+    const answer = item.options[previewChoices[item.id]];
+    const chosen = answer && !isDraft;
+    const selected = previewChoices[item.id] ?? 0;
     const option = item.options[selected];
     const Arrow = open ? ChevronDown : ChevronRight;
     const cardId = `${item.id}-details`;
@@ -319,6 +347,9 @@ function App() {
       restartPreview();
     };
     const followUps = visibleQuestions.filter(question => question.parent === item.id);
+    const parentTrials = active === 'Trade-offs'
+      ? draftedAncestors(item).map(parent => parent.options[drafts[parent.id]].name)
+      : [];
     return <li key={item.id} className="decision" onKeyDown={event => {
       if (event.defaultPrevented || event.target.closest('.decision') !== event.currentTarget) return;
       if (event.key === 'Escape' && active && editing) {
@@ -344,7 +375,7 @@ function App() {
           onKeyDown={event => handleQuestionKey(event, item, open)}
           onClick={() => open ? setExpanded(null) : inspect(item)}>
           <Arrow className="caret" />
-          <span><strong>{item.title}</strong>{chosen && <span className="answer"> · {chosen.name}</span>}</span>
+          <span><strong>{item.title}</strong>{answer && <span className="answer"> · {answer.name}{isDraft && ' (trial)'}</span>}</span>
         </button>
         <div className="decision-tools" role="group" aria-label={`${item.title} tools`}>
           {tools.map(({ label, icon: Icon }) => <button key={label}
@@ -377,6 +408,7 @@ function App() {
             <div><dt><span className="cost"><Minus /></span>Costs</dt><dd>{option.costs}</dd></div>
             <div><dt><span><Undo2 /></span>Hard to undo</dt><dd>{option.undo}</dd></div>
           </dl>
+          {parentTrials.length > 0 && <p className="prompt">Also chooses {listFormat.format(parentTrials)}.</p>}
           <div className="actions">
             <button className="primary" onClick={() => setChoice(item, selected)}><Check /> Choose option</button>
             <button className="secondary" onClick={runExperiment}><FlaskConical /> Run experiment</button>
@@ -405,7 +437,7 @@ function App() {
       <div className="toolbar">
         <button className="quiet" aria-label="Notebook" onClick={() => setNotebook(true)}><BookOpen /><span>Notebook</span></button>
         <button className="primary compile" title="Restart the preview with chosen decisions" onClick={() => {
-          setTrial(null);
+          useChosenDecisions();
           restartPreview();
         }}><Hammer /> Compile <span>· {2 + ready}</span></button>
       </div>
@@ -489,19 +521,19 @@ function App() {
         }}>
         <button className="quiet back-to-outline" onClick={returnToOutline}><ChevronRight /> Back to decisions</button>
         <h2 id="preview-title">Live preview</h2>
-        <p className="prompt">{previewQuestions.filter(item => !item.parent || item.parent === gameType.id || previewChoices[item.id] !== undefined)
+        <p className="prompt">{questions.filter(item => !item.parent || item.parent === gameType.id || previewChoices[item.id] !== undefined)
           .map(item => item.options[previewChoices[item.id] ?? 0]?.name).filter(Boolean).join(' · ')}</p>
-        {trialOption && <div className="preview-trial">
-          <span role="status">Trying {trialOption.name}</span>
+        {trialOptions.length > 0 && <div className="preview-trial">
+          <span role="status">Trying {listFormat.format(trialOptions)}</span>
           <button className="quiet" onClick={() => {
-            setTrial(null);
+            useChosenDecisions();
             preview.current?.focus({ preventScroll: true });
           }}>Use chosen decisions</button>
         </div>}
         <Suspense fallback={<p role="status">Loading game…</p>}><Game key={`${run}:${recipeKey}`} decisions={recipes} /></Suspense>
       </section>
     </main>
-    {notebook && <Notebook questions={questions} choices={choices} onClose={() => setNotebook(false)} />}
+    {notebook && <Notebook questions={chosenQuestions} choices={choices} onClose={() => setNotebook(false)} />}
   </>;
 }
 

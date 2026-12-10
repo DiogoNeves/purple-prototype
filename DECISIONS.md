@@ -93,3 +93,13 @@ On the keyboard, arrow keys navigate questions and options, and Tab reaches the 
 **Decision** — Nest follow-ups under the decisions they depend on. Choosing a game type opens its gameplay questions. Choosing River crossing opens Bridge width. Drafts still update the live preview immediately. The outline changes when the option is chosen.
 
 **Consequences** — The Notebook and chosen build use only the active branch. Choices and custom options are kept when a branch closes and restored when it reopens. Custom options open the same follow-ups as their playable preset.
+
+## 0010 — Try several decisions together
+
+**Accepted · 2026-12-10**
+
+**Context** — Trying Isometric adventure left the platformer questions visible. Trying a second answer replaced the first trial and could switch the game back.
+
+**Decision** — Use the same draft choices to derive the outline and the live game. Show follow-ups immediately and combine active drafts. Choosing a follow-up also saves the draft answers above it in its branch. The card names those answers before saving.
+
+**Consequences** — Drafts in other branches wait until their branch is active again. Returning to the chosen decisions clears all drafts. The Notebook exports the chosen branch.
