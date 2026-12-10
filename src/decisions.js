@@ -65,6 +65,50 @@ export const questions = [
   },
 ];
 
+export const gameType = {
+  id: 'game-type', title: 'Game type', stage: 'Direction', aspect: 'Gameplay', critical: true,
+  prompt: 'What kind of game are we building?',
+  options: [
+    { name: 'Side-view platformer', summary: 'Jump across a short route to a beacon.', gains: 'One clear path and a familiar jump.', costs: 'Exploration is mostly left to right.', undo: 'High — changes movement and level layout.' },
+    { name: 'Isometric adventure', summary: 'Explore a small pixel-art island.', gains: 'Room to explore in four directions.', costs: 'Needs landmarks to make navigation readable.', undo: 'High — changes movement and level layout.' },
+  ],
+};
+
+const adventureQuestions = [
+  {
+    id: 'adventure-movement', title: 'Movement', stage: 'Shape', prompt: 'How should the explorer get around?',
+    options: [
+      { name: 'Walk', summary: 'Explore the island at a steady pace.', gains: 'Easy to steer around trees.', costs: 'Long routes take more time.', undo: 'Low — adjust the walking speed.' },
+      { name: 'Walk and sprint', summary: 'Hold Shift or use Sprint to move faster.', gains: 'Get across the island faster.', costs: 'Tighter turns take more care.', undo: 'Low — walking remains available.' },
+    ],
+  },
+  {
+    id: 'adventure-map', title: 'Island layout', stage: 'Build', prompt: 'Where should the route take the explorer?',
+    options: [
+      { name: 'Woodland clearing', summary: 'Find the gate past a cluster of trees.', gains: 'Landmarks make the island easy to learn.', costs: 'One small area to explore.', undo: 'Low — terrain is independent of movement.' },
+      { name: 'River crossing', summary: 'Find the bridge and cross to the far bank.', gains: 'The bridge gives the journey a landmark.', costs: 'One narrow crossing channels the route.', undo: 'Low — swap the terrain preset.' },
+    ],
+  },
+  {
+    id: 'adventure-goal', title: 'Quest', stage: 'Detail', prompt: 'What should the explorer do before leaving?',
+    options: [
+      { name: 'Reach the gate', summary: 'Follow the trail to the gate.', gains: 'Start playing with a single clear goal.', costs: 'Little reason to leave the main route.', undo: 'Low — an objective can be added later.' },
+      { name: 'Find the three gems', summary: 'Collect every gem to unlock the gate.', gains: 'Rewards exploring different corners.', costs: 'The player needs to track what is left.', undo: 'Low — remove the collection requirement.' },
+    ],
+  },
+];
+
+export function buildQuestions(adventure) {
+  return [gameType, ...(adventure ? adventureQuestions : questions)];
+}
+
+export function resolveBuild(questions, choices) {
+  return Object.fromEntries(questions.map(question => {
+    const index = choices[question.id] ?? 0;
+    return [question.id, question.options[index]?.recipe ?? index];
+  }));
+}
+
 export function notebookText(questions, choices) {
   const entries = questions.map((question) => {
     const option = question.options[choices[question.id]];

@@ -4,14 +4,14 @@ Read [AGENTS.md](../AGENTS.md), [the prototype goals](../PROTOTYPE.md), [the dec
 
 ## What works
 
-Little Worlds is a playable three.js fixture. Use the tool icons on the **Core mechanic** row to open a card for trade-offs, experiments or Ask AI. Close the card and reopen it from the same row. The desktop layout keeps a playable preview beside the outline. The phone layout stacks them and has links between decisions and play as well as touch controls. Notebook can export the current choices as Markdown.
+Little Worlds starts as a playable three.js platformer. Try and choose an **Isometric adventure** under **Game type** to reveal its movement, island and quest questions. **Compile** applies the chosen presets together. The phone layout stacks decisions and play and has a directional pad for the adventure. Click a bullet to zoom and use breadcrumbs to return. Escape returns from the preview to the last decision row.
 
-Open **Trade-offs** and select **Add an option** to watch a new row type out **Double jump**. Once it is ready, compare its trade-offs, try it in the game, choose it, and compile it. This is scripted. Choices reset on reload. The AI response is canned and Compile applies prebuilt game variants.
+**Add an option** creates a named variant based on a working preset. The browser saves options, decisions and the compiled build locally. Notebook exports the active choices and Ask AI uses a scripted response.
 
 ## Next design session
 
-Review the option-entry interaction with Diogo. Then define the first choice-dependent question together, including what happens to its answer and experiment after changing the parent choice. Keep the implementation replaceable. The MADR research and the meaning of multiplayer remain open. The Notebook export is still a Markdown sketch.
+Review the game-type branch, zooming, and option entry on desktop and phone. The app retains the inactive branch's choices when switching game type. The MADR research and the meaning of multiplayer remain open. The Notebook export is still a Markdown sketch.
 
 ## Starter prompt
 
-> Continue the Purple prototype with me. Read AGENTS.md and docs/handoff.md. Run Little Worlds and open the HTTP preview on 4173. Start by showing me the Add an option flow and its Double jump experiment. I want to define the first choice-dependent question with you. Keep the implementation replaceable and record a short clip when the next flow is ready to review.
+> Continue the Purple prototype with me. Read AGENTS.md and docs/handoff.md. Run Little Worlds and open the HTTP preview on 4173. Start with the platformer and show how to turn it into an island adventure.

@@ -53,3 +53,13 @@ One short record per consequential choice. Use a numbered heading, status and da
 **Consequences** — Opening details takes an action, and an open card takes space in the outline. The game stays beside the outline on desktop and stacks below it on phones, with links between decisions and play.
 
 On the keyboard, arrow keys navigate questions and options, and Tab reaches the row tools. Opening a card with the keyboard moves focus into it. Escape closes it and returns focus to the tool.
+
+## 0006 — Compile two game perspectives from a zoomable outline
+
+**Accepted · 2026-12-10**
+
+**Context** — The first demo needs to show how a choice changes both future questions and the game people play.
+
+**Decision** — Start with the side-view platformer. Choosing the isometric adventure opens a different set of follow-up questions. Keep both sets of choices so switching game type is reversible. Named options extend the outline using playable presets. Experiments apply a draft to the preview, while Compile saves a build from the chosen options. Save the options, choices and compiled build in the browser.
+
+**Consequences** — The two builds have different controls, level layouts and goals. Presets keep each option playable within the fixture. A bullet zooms into its branch and breadcrumbs return to the parent. The game signals when it has keyboard focus and Escape returns to the decision row.

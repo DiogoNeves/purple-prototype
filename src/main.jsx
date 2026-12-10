@@ -3,24 +3,38 @@ import './style.css';
 import { createRoot } from 'react-dom/client';
 import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
-  BookOpen, Check, ChevronDown, ChevronRight, Circle, FlaskConical, Hammer, Layers,
-  ListTree, Minus, Plus, Scale, Sparkles, Undo2, Workflow, X,
+  BookOpen, Check, ChevronDown, ChevronRight, FlaskConical, Hammer,
+  Minus, Plus, Scale, Sparkles, Undo2, Workflow, X,
 } from 'lucide-react';
-import { demoMechanic, notebookText, questions as initialQuestions, startingPoints } from './decisions';
+import { buildQuestions, demoMechanic, gameType, notebookText, resolveBuild, startingPoints } from './decisions';
 import cover from './little-worlds.jpg';
 
-const mechanic = initialQuestions.find(({ id }) => id === 'mechanic');
-const questionsWithDemo = initialQuestions.map(question => question === mechanic
-  ? { ...question, options: [...question.options, demoMechanic] }
-  : question);
-
 const Game = lazy(() => import('./game'));
-const stages = ['Direction', 'Shape', 'Build', 'Detail'];
+const sections = [{ id: 'direction', title: 'Direction' }, { id: 'gameplay', title: 'Gameplay' }];
+const storageKey = 'purple-little-worlds-v1';
 const tools = [
   { label: 'Trade-offs', icon: Scale },
   { label: 'Experiment', icon: FlaskConical },
   { label: 'Ask AI', icon: Sparkles },
 ];
+
+function readProject() {
+  try {
+    return JSON.parse(localStorage.getItem(storageKey)) ?? {};
+  } catch {
+    return {};
+  }
+}
+
+const outlineRows = () => [...document.querySelectorAll('#decisions .outline-row')];
+
+function projectQuestions(choices, additions) {
+  const types = [...gameType.options, ...(additions[gameType.id] ?? [])];
+  const mode = types[choices[gameType.id]]?.recipe ?? choices[gameType.id];
+  return buildQuestions(mode === 1).map(question => ({
+    ...question, options: [...question.options, ...(additions[question.id] ?? [])],
+  }));
+}
 
 function moveOutlineFocus(event, buttons) {
   if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -37,7 +51,7 @@ function moveOutlineFocus(event, buttons) {
   buttons[destinations[event.key]]?.focus();
 }
 
-function OptionList({ question, selected, onSelect, details = false, typing = '' }) {
+function OptionList({ question, selected, onSelect, details = false }) {
   return <div className={details ? 'option-list detailed' : 'option-list'} role="group" aria-label={details ? 'Compare options' : 'Decision options'}
     onKeyDown={event => moveOutlineFocus(event, [...event.currentTarget.querySelectorAll('button')])}>
     {question.options.map((option, index) =>
@@ -47,11 +61,34 @@ function OptionList({ question, selected, onSelect, details = false, typing = ''
         {details && index === 0 && <span className="suggested">Suggested</span>}
       </button>,
     )}
-    {typing && <div className="option typing-option" aria-hidden="true">
-      <span className="radio" />
-      <span className="option-text"><strong>{typing}</strong><span className="typing-caret" /></span>
-    </div>}
   </div>;
+}
+
+function AddOptionForm({ item, onAdd, onClose }) {
+  const [name, setName] = useState('');
+  const [summary, setSummary] = useState('');
+  const [base, setBase] = useState('0');
+  const presets = item.id === 'mechanic' ? [...item.options, demoMechanic] : item.options;
+  const duplicate = item.options.some(option => option.name.toLowerCase() === name.trim().toLowerCase());
+
+  return <form className="option-form" onSubmit={event => {
+    event.preventDefault();
+    if (!name.trim() || duplicate) return;
+    const preset = presets[Number(base)];
+    const recipe = preset === demoMechanic ? 3 : preset.recipe ?? Number(base);
+    onAdd({ ...preset, name: name.trim(), summary: summary.trim() || preset.summary, recipe });
+  }}>
+    <label>Option name<input autoFocus required maxLength={48} value={name} onChange={event => setName(event.target.value)} /></label>
+    <label>Notes <span>(optional)</span><input maxLength={160} value={summary} onChange={event => setSummary(event.target.value)} /></label>
+    <label>Playable preset<select value={base} onChange={event => setBase(event.target.value)}>
+      {presets.map((preset, index) => <option key={index} value={index}>{preset.name}</option>)}
+    </select></label>
+    {duplicate && <p role="status">An option with that name already exists.</p>}
+    <div className="actions">
+      <button className="primary" disabled={!name.trim() || duplicate}>Add option</button>
+      <button className="secondary" type="button" onClick={onClose}>Cancel</button>
+    </div>
+  </form>;
 }
 
 function Notebook({ questions, choices, onClose }) {
@@ -74,29 +111,41 @@ function Notebook({ questions, choices, onClose }) {
 }
 
 function App() {
-  const [typedLength, setTypedLength] = useState(0);
-  const [focused, setFocused] = useState('mechanic');
+  const [saved] = useState(readProject);
+  const [focused, setFocused] = useState('game-type');
   const [expanded, setExpanded] = useState(null);
-  const [stage, setStage] = useState('Shape');
-  const [aspect, setAspect] = useState('All aspects');
-  const [choices, setChoices] = useState({});
+  const [zoom, setZoom] = useState(null);
+  const [folded, setFolded] = useState({});
+  const [choices, setChoices] = useState(saved.choices ?? {});
+  const [additions, setAdditions] = useState(saved.additions ?? {});
+  const [editing, setEditing] = useState(false);
   const [drafts, setDrafts] = useState({});
   const [tool, setTool] = useState(null);
   const [notebook, setNotebook] = useState(false);
-  const [build, setBuild] = useState({ kind: 'Current preview', decisions: {} });
+  const [build, setBuild] = useState(() => {
+    const selections = saved.compiled ?? {};
+    const items = projectQuestions(selections, saved.additions ?? {});
+    return {
+      kind: saved.compiled ? 'Compiled preview' : 'Current preview',
+      choices: selections, recipes: resolveBuild(items, selections),
+    };
+  });
   const [run, setRun] = useState(0);
   const [status, setStatus] = useState('');
   const [aiReplies, setAiReplies] = useState({});
+  const savedCompile = useRef(saved.compiled);
   const preview = useRef(null);
+  const lastOutlineControl = useRef(null);
   const activeTool = useRef(null);
   const pendingFocus = useRef(null);
   const addOption = useRef(null);
-  const demoAdded = typedLength === demoMechanic.name.length;
-  const typing = !demoAdded && demoMechanic.name.slice(0, typedLength);
-  const questions = demoAdded ? questionsWithDemo : initialQuestions;
-  const visibleQuestions = questions.filter(item => aspect === 'All aspects' || aspect === item.aspect);
+  const questions = projectQuestions(choices, additions);
+  const previewQuestions = projectQuestions(build.choices, additions);
   const question = questions.find(({ id }) => id === focused);
-  const ready = Object.keys(choices).length;
+  const ready = questions.filter(item => choices[item.id] !== undefined).length;
+  const zoomedQuestion = questions.find(item => item.id === zoom);
+  const zoomedSection = sections.find(item => item.id === zoom);
+  const parentSection = zoomedQuestion?.id === gameType.id ? sections[0] : sections[1];
 
   useLayoutEffect(() => {
     if (!pendingFocus.current) return;
@@ -104,46 +153,34 @@ function App() {
     pendingFocus.current = null;
   });
 
-  function finishDemoOption() {
-    if (document.activeElement === addOption.current) {
-      pendingFocus.current = `${mechanic.id}-option-${mechanic.options.length}`;
-    }
-    setTypedLength(demoMechanic.name.length);
-    setDrafts(previous => ({ ...previous, [mechanic.id]: mechanic.options.length }));
-  }
-
   useEffect(() => {
-    if (!typing) return;
-    const timer = setTimeout(() => {
-      if (typedLength === demoMechanic.name.length - 1) {
-        finishDemoOption();
-      } else {
-        setTypedLength(typedLength + 1);
-      }
-    }, 105);
-    return () => clearTimeout(timer);
-  }, [typing, typedLength]);
-
-  function startDemoOption() {
-    if (typing) return;
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      finishDemoOption();
-    } else {
-      setTypedLength(1);
+    if (build.kind === 'Compiled preview') savedCompile.current = build.choices;
+    try {
+      localStorage.setItem(storageKey, JSON.stringify({ choices, additions, compiled: savedCompile.current }));
+    } catch {
+      // The current project can still be played when browser storage is unavailable.
     }
+  }, [choices, additions, build]);
+
+  function addChoice(item, option) {
+    pendingFocus.current = `${item.id}-option-${item.options.length}`;
+    setAdditions(previous => ({ ...previous, [item.id]: [...(previous[item.id] ?? []), option] }));
+    updateDraft(item.id, item.options.length);
+    setEditing(false);
   }
 
   function inspect(next) {
     setFocused(next.id);
     setExpanded(next.id);
-    setStage(next.stage);
     setTool(null);
+    setEditing(false);
     setStatus('');
   }
 
   function dismissTool() {
     activeTool.current?.focus();
     setTool(null);
+    setEditing(false);
     setStatus('');
   }
 
@@ -155,8 +192,8 @@ function App() {
     if (fromKeyboard) pendingFocus.current = `${item.id}-details`;
     if (item.id !== focused) setExpanded(null);
     setFocused(item.id);
-    setStage(item.stage);
     setTool(label);
+    setEditing(false);
     setStatus('');
   }
 
@@ -171,7 +208,7 @@ function App() {
   }
 
   function runGame(kind, decisions) {
-    setBuild({ kind, decisions });
+    setBuild({ kind, choices: decisions, recipes: resolveBuild(projectQuestions(decisions, additions), decisions) });
     setRun(previous => previous + 1);
     setStatus('');
     if (window.matchMedia('(max-width: 760px)').matches) {
@@ -179,20 +216,51 @@ function App() {
     }
   }
 
+  function returnToOutline() {
+    const previous = lastOutlineControl.current;
+    const visible = previous?.isConnected && previous.getClientRects().length;
+    const row = visible && previous.closest('.decision')?.querySelector('.question');
+    const target = row || (visible && previous.matches('.outline-row')
+      ? previous
+      : outlineRows()[0]);
+    (target ?? document.getElementById('decisions')).focus();
+  }
+
   function nextQuestion() {
     const currentIndex = questions.indexOf(question);
-    const ordered = [...questions.slice(currentIndex + 1), ...questions.slice(0, currentIndex)];
+    const ordered = [...questions.slice(currentIndex + 1), ...questions.slice(0, currentIndex + 1)];
     const next = ordered.find(item => choices[item.id] === undefined);
     if (next) {
       pendingFocus.current = `${next.id}-question`;
-      setAspect('All aspects');
+      const section = next.id === gameType.id ? 'direction' : 'gameplay';
+      if (zoom && zoom !== section && zoom !== next.id) setZoom(section);
+      setFolded(previous => ({ ...previous, [section]: false }));
       inspect(next);
     } else {
       setStatus('You’re at the last open question.');
     }
   }
 
+  function changeZoom(next, returnId) {
+    setZoom(next);
+    setTool(null);
+    setEditing(false);
+    setStatus('');
+    pendingFocus.current = returnId ?? 'outline-title';
+    if (next && questions.some(item => item.id === next)) setExpanded(next);
+  }
+
+  function handleZoomKey(event, id) {
+    if ((event.altKey || event.metaKey) && !event.ctrlKey && !event.shiftKey && event.code === 'Period') {
+      event.preventDefault();
+      changeZoom(id);
+      return true;
+    }
+    return false;
+  }
+
   function handleQuestionKey(event, item, open) {
+    if (handleZoomKey(event, item.id)) return;
     if (event.altKey || event.shiftKey) return;
     const command = event.ctrlKey || event.metaKey;
     const toggle = event.ctrlKey && !event.metaKey && event.key === ' ';
@@ -211,8 +279,94 @@ function App() {
       }
       return;
     }
-    const list = event.currentTarget.closest('.decision-list');
-    moveOutlineFocus(event, [...list.querySelectorAll('.question')]);
+    moveOutlineFocus(event, outlineRows());
+  }
+
+  function renderQuestion(item) {
+    const active = item.id === focused ? tool : null;
+    const open = item.id === expanded && !active;
+    const chosen = item.options[choices[item.id]];
+    const selected = drafts[item.id] ?? choices[item.id] ?? 0;
+    const option = item.options[selected];
+    const Arrow = open ? ChevronDown : ChevronRight;
+    const cardId = `${item.id}-details`;
+    const questionId = `${item.id}-question`;
+    const optionsId = `${item.id}-options`;
+    const runExperiment = () => runGame('Experiment', { ...choices, [item.id]: selected });
+    return <li key={item.id} className="decision" onKeyDown={event => {
+      if (event.key === 'Escape' && active && editing) {
+        event.preventDefault();
+        setEditing(false);
+        pendingFocus.current = `${item.id}-add-option`;
+      } else if (event.key === 'Escape' && active) {
+        event.preventDefault();
+        dismissTool();
+      } else if (open && (event.key === 'Escape' || event.key === 'ArrowLeft') &&
+          !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey &&
+          event.target.closest('.nested')) {
+        event.preventDefault();
+        document.getElementById(questionId)?.focus();
+        if (event.key === 'Escape') setExpanded(null);
+      }
+    }}>
+      <div className="decision-row">
+        {!zoomedQuestion && <button className={chosen ? 'zoom-bullet chosen-bullet' : 'zoom-bullet'}
+          aria-label={`Zoom into ${item.title}`} onClick={() => changeZoom(item.id)}>{chosen && <Check />}</button>}
+        <button id={questionId} className="question outline-row" aria-expanded={open} aria-controls={open ? optionsId : undefined}
+          aria-describedby="outline-keys" aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Home End Control+Space"
+          onKeyDown={event => handleQuestionKey(event, item, open)}
+          onClick={() => open ? setExpanded(null) : inspect(item)}>
+          <Arrow className="caret" />
+          <span><strong>{item.title}</strong>{chosen && <span className="answer"> · {chosen.name}</span>}</span>
+        </button>
+        <div className="decision-tools" role="group" aria-label={`${item.title} tools`}>
+          {tools.map(({ label, icon: Icon }) => <button key={label}
+            ref={active === label ? activeTool : null}
+            className="icon-button" aria-label={label} title={label}
+            aria-expanded={active === label} aria-controls={active === label ? cardId : undefined}
+            onClick={event => toggleTool(item, label, event.detail === 0)}><Icon /></button>)}
+        </div>
+      </div>
+      {open && <div className="nested" id={optionsId}>
+        <div className="question-meta"><span>{item.stage}</span>{item.critical && !chosen && <span>Critical</span>}</div>
+        <OptionList question={item} selected={selected} onSelect={index => updateDraft(item.id, index)} />
+      </div>}
+      {active && <section className="decision-card panel" id={cardId} aria-labelledby={`${cardId}-title`} tabIndex={-1}>
+        <div className="panel-heading">
+          <h2 id={`${cardId}-title`}>{active}</h2>
+          <button className="icon-button" aria-label="Close details" onClick={dismissTool}><X /></button>
+        </div>
+        {active === 'Trade-offs' && <>
+          <p className="prompt">{item.prompt}</p>
+          <OptionList details question={item} selected={selected} onSelect={index => updateDraft(item.id, index)} />
+          {editing
+            ? <AddOptionForm item={item} onAdd={option => addChoice(item, option)} onClose={() => {
+              pendingFocus.current = `${item.id}-add-option`;
+              setEditing(false);
+            }} />
+            : <button id={`${item.id}-add-option`} className="next add-option" onClick={() => setEditing(true)}><Plus /> Add an option</button>}
+          <dl className="trade-offs">
+            <div><dt><span className="gain"><Plus /></span>Gains</dt><dd>{option.gains}</dd></div>
+            <div><dt><span className="cost"><Minus /></span>Costs</dt><dd>{option.costs}</dd></div>
+            <div><dt><span><Undo2 /></span>Hard to undo</dt><dd>{option.undo}</dd></div>
+          </dl>
+          <div className="actions">
+            <button className="primary" onClick={() => setChoice(item, selected)}><Check /> Choose option</button>
+            <button className="secondary" onClick={runExperiment}><FlaskConical /> Run experiment</button>
+          </div>
+        </>}
+        {active === 'Experiment' && <>
+          <p className="prompt">Try {option.name} in Little Worlds.</p>
+          <button className="secondary" onClick={runExperiment}><FlaskConical /> Run experiment</button>
+        </>}
+        {active === 'Ask AI' && <>
+          <p className="prompt">Sample AI response for {item.title.toLowerCase()}.</p>
+          <button className="secondary" onClick={() => setAiReplies(previous => ({ ...previous, [item.id]: selected }))}><Sparkles /> What should I test first?</button>
+          {aiReplies[item.id] === selected && <p className="status" role="status">Try {option.name.toLowerCase()}. {option.gains} Watch for this trade-off: {option.costs}</p>}
+        </>}
+        {status && <p className="status" role="status">{status}</p>}
+      </section>}
+    </li>;
   }
 
   return <>
@@ -224,133 +378,74 @@ function App() {
       </div>
     </header>
     <main className="workspace">
-      <section id="decisions" aria-label="Decision outline" className="outline" tabIndex={-1}>
-        <div className="project">
-          <img src={cover} alt="" width="136" height="132" />
-          <div><h1>Little Worlds</h1><p>A small pixel-art platformer, built for the web.</p></div>
-        </div>
-        <div className="filters">
-          <label className="pill aspect"><Layers /><select aria-label="Aspect" value={aspect} onChange={(event) => {
-            const value = event.target.value;
-            setAspect(value);
-            if (value === 'Art' || value === 'Platform') {
-              setStage('Direction');
-              setExpanded(null);
-              setTool(null);
-              setStatus('');
-            }
-          }}>
-            {['All aspects', 'Gameplay', 'Art', 'Platform'].map(item => <option key={item}>{item}</option>)}
-          </select><ChevronDown /></label>
-          <div className="pill stages" aria-label="Decision stage"><ListTree />
-            {stages.map(item => <button key={item} aria-pressed={item === stage} onClick={() => {
-              setStage(item);
-              const match = questions.find(entry => entry.stage === item);
-              if (match) {
-                setAspect(aspect === 'Gameplay' ? aspect : 'All aspects');
-                inspect(match);
-              } else {
-                setExpanded(null);
-                setTool(null);
-                setStatus('');
-              }
-            }}>{item}</button>)}
+      <section id="decisions" aria-label="Decision outline" className="outline" tabIndex={-1}
+        onKeyDown={event => {
+          if (!zoom || event.defaultPrevented || event.ctrlKey || event.shiftKey) return;
+          if ((event.altKey || event.metaKey) && event.code === 'Comma') {
+            event.preventDefault();
+            changeZoom(zoomedQuestion ? parentSection.id : null, `${zoom}-${zoomedQuestion ? 'question' : 'section'}`);
+          }
+        }}
+        onFocusCapture={event => {
+          if (!event.target.closest('.preview-link')) lastOutlineControl.current = event.target;
+        }}>
+        {zoom && <nav className="outline-path" aria-label="Outline breadcrumbs">
+          <button className="quiet" onClick={() => changeZoom(null, `${zoomedSection?.id ?? parentSection.id}-section`)}>Little Worlds</button>
+          {zoomedQuestion && <><ChevronRight /><button className="quiet" onClick={() => changeZoom(parentSection.id, `${zoom}-question`)}>{parentSection.title}</button></>}
+        </nav>}
+        <div className={zoom ? 'project zoomed-project' : 'project'}>
+          {!zoom && <img src={cover} alt="" width="136" height="132" />}
+          <div><h1 id="outline-title" tabIndex={-1}>{zoomedQuestion?.title ?? zoomedSection?.title ?? 'Little Worlds'}</h1>
+            {!zoom && <p>Build a small pixel-art game for the web.</p>}
+            {zoomedQuestion && <p>{zoomedQuestion.prompt}</p>}
           </div>
         </div>
         <a className="preview-link" href="#preview">Game preview <ChevronDown /></a>
-        <p id="outline-keys" className="visually-hidden">Use Up and Down to move between questions, Right to expand and Left to collapse. Tab reaches the tools.</p>
+        <p id="outline-keys" className="visually-hidden">Use Up and Down to move through the outline, Right to expand and Left to collapse. Use Command or Alt plus period to zoom in.</p>
         <ul className="decision-list" role="list">
-          {startingPoints.filter(item => aspect === 'All aspects' || aspect === item.aspect).map(({ question, answer }) =>
-            <li className="fixed" key={question}><span className="rail-dot" /><span className="done"><Check /></span><span>{question}: <strong>{answer}</strong></span></li>,
-          )}
-          {visibleQuestions.map(item => {
-            const active = item.id === focused ? tool : null;
-            const open = item.id === expanded && !active;
-            const chosen = item.options[choices[item.id]];
-            const selected = drafts[item.id] ?? choices[item.id] ?? 0;
-            const option = item.options[selected];
-            const Arrow = open ? ChevronDown : ChevronRight;
-            const cardId = `${item.id}-details`;
-            const questionId = `${item.id}-question`;
-            const optionsId = `${item.id}-options`;
-            const runExperiment = () => runGame('Experiment', { ...choices, [item.id]: selected });
-            return <li key={item.id} className="decision" onKeyDown={event => {
-              if (event.key === 'Escape' && active) {
-                event.preventDefault();
-                dismissTool();
-              } else if (open && (event.key === 'Escape' || event.key === 'ArrowLeft') &&
-                  !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey &&
-                  event.target.closest('.nested')) {
-                event.preventDefault();
-                document.getElementById(questionId)?.focus();
-                if (event.key === 'Escape') setExpanded(null);
-              }
-            }}>
-              <div className="decision-row">
-                <button id={questionId} className="question" aria-expanded={open} aria-controls={open ? optionsId : undefined}
-                  aria-describedby="outline-keys" aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Home End Control+Space"
-                  onKeyDown={event => handleQuestionKey(event, item, open)}
-                  onClick={() => open ? setExpanded(null) : inspect(item)}>
-                  <Arrow className="caret" />
-                  {chosen ? <span className="done"><Check /></span> : open || active ? <Circle className="open-dot" /> : <span className="pending" />}
-                  <span><strong>{item.title}</strong>{chosen && <span className="answer"> · {chosen.name}</span>}</span>
-                </button>
-                <div className="decision-tools" role="group" aria-label={`${item.title} tools`}>
-                  {tools.map(({ label, icon: Icon }) => <button key={label}
-                    ref={active === label ? activeTool : null}
-                    className="icon-button" aria-label={label} title={label}
-                    aria-expanded={active === label} aria-controls={active === label ? cardId : undefined}
-                    onClick={event => toggleTool(item, label, event.detail === 0)}><Icon /></button>)}
-                </div>
-              </div>
-              {open && <div className="nested" id={optionsId}>
-                <div className="question-meta"><span>{item.stage}</span>{item.critical && !chosen && <span>Critical</span>}</div>
-                <OptionList question={item} selected={selected} onSelect={index => updateDraft(item.id, index)} typing={item.id === mechanic.id && typing} />
+          {sections.filter(section => !zoom || section.id === (zoomedSection ?? parentSection).id).map(section => {
+            const branchOpen = Boolean(zoom) || !folded[section.id];
+            const SectionCaret = branchOpen ? ChevronDown : ChevronRight;
+            const updateBranch = open => setFolded(previous => ({ ...previous, [section.id]: !open }));
+            return <li key={section.id} className="outline-section">
+              {!zoom && <div className="section-row">
+                <button className="zoom-bullet" aria-label={`Zoom into ${section.title}`} onClick={() => changeZoom(section.id)} />
+                <button className="section-title outline-row" id={`${section.id}-section`} aria-expanded={branchOpen}
+                  aria-describedby="outline-keys" onClick={() => updateBranch(!branchOpen)} onKeyDown={event => {
+                    if (handleZoomKey(event, section.id)) return;
+                    if (!event.altKey && !event.metaKey && !event.ctrlKey && !event.shiftKey &&
+                        (event.key === 'ArrowRight' || event.key === 'ArrowLeft')) {
+                      event.preventDefault();
+                      updateBranch(event.key === 'ArrowRight');
+                      return;
+                    }
+                    moveOutlineFocus(event, outlineRows());
+                  }}><SectionCaret /> {section.title}</button>
               </div>}
-              {active && <section className="decision-card panel" id={cardId} aria-labelledby={`${cardId}-title`} tabIndex={-1}>
-                <div className="panel-heading">
-                  <h2 id={`${cardId}-title`}>{active}</h2>
-                  <button className="icon-button" aria-label="Close details" onClick={dismissTool}><X /></button>
-                </div>
-                {active === 'Trade-offs' && <>
-                  <p className="prompt">{item.prompt}</p>
-                  <OptionList details question={item} selected={selected} onSelect={index => updateDraft(item.id, index)}
-                    typing={item.id === mechanic.id && typing} />
-                  {item.id === mechanic.id && !demoAdded && <button ref={addOption} className="next add-option" aria-disabled={Boolean(typing)} onClick={startDemoOption}><Plus /> Add an option</button>}
-                  <dl className="trade-offs">
-                    <div><dt><span className="gain"><Plus /></span>Gains</dt><dd>{option.gains}</dd></div>
-                    <div><dt><span className="cost"><Minus /></span>Costs</dt><dd>{option.costs}</dd></div>
-                    <div><dt><span><Undo2 /></span>Hard to undo</dt><dd>{option.undo}</dd></div>
-                  </dl>
-                  <div className="actions">
-                    <button className="primary" onClick={() => setChoice(item, selected)}><Check /> Choose option</button>
-                    <button className="secondary" onClick={runExperiment}><FlaskConical /> Run experiment</button>
-                  </div>
-                </>}
-                {active === 'Experiment' && <>
-                  <p className="prompt">Try {option.name} in Little Worlds.</p>
-                  <button className="secondary" onClick={runExperiment}><FlaskConical /> Run experiment</button>
-                </>}
-                {active === 'Ask AI' && <>
-                  <p className="prompt">Sample AI response for {item.title.toLowerCase()}.</p>
-                  <button className="secondary" onClick={() => setAiReplies(previous => ({ ...previous, [item.id]: selected }))}><Sparkles /> What should I test first?</button>
-                  {aiReplies[item.id] === selected && <p className="status" role="status">Try {option.name.toLowerCase()}. {option.gains} Watch for this trade-off: {option.costs}</p>}
-                </>}
-                {status && <p className="status" role="status">{status}</p>}
-              </section>}
+              {branchOpen && <ul className={zoom ? 'decision-branch zoomed-branch' : 'decision-branch'} role="list">
+                {section.id === 'direction' && !zoomedQuestion && startingPoints.map(({ question, answer }) =>
+                  <li className="fixed" key={question}><span className="rail-dot" /><span className="done"><Check /></span><span>{question}: <strong>{answer}</strong></span></li>,
+                )}
+                {questions.filter(item => zoomedQuestion ? item.id === zoomedQuestion.id :
+                  (item.id === gameType.id) === (section.id === 'direction')).map(renderQuestion)}
+              </ul>}
             </li>;
           })}
         </ul>
         <button className="next" onClick={nextQuestion}><Plus /> Next question</button>
         {!tool && status && <p className="status" role="status">{status}</p>}
-        <span className="visually-hidden" role="status">{demoAdded ? `Added ${demoMechanic.name}.` : ''}</span>
       </section>
 
-      <section id="preview" className="preview panel" aria-labelledby="preview-title" ref={preview} tabIndex={-1}>
-        <a className="preview-link" href={tool ? `#${focused}-details` : '#decisions'}><ChevronRight /> Back to decisions</a>
+      <section id="preview" className="preview panel" aria-labelledby="preview-title" ref={preview} tabIndex={-1}
+        onKeyDown={event => {
+          if (event.key !== 'Escape') return;
+          event.preventDefault();
+          returnToOutline();
+        }}>
+        <button className="quiet back-to-outline" onClick={returnToOutline}><ChevronRight /> Back to decisions</button>
         <h2 id="preview-title">{build.kind}</h2>
-        <p className="prompt">{questions.map(item => item.options[build.decisions[item.id] ?? 0].name).join(' · ')}</p>
-        <Suspense fallback={<p role="status">Loading game…</p>}><Game key={run} decisions={build.decisions} /></Suspense>
+        <p className="prompt">{previewQuestions.map(item => item.options[build.choices[item.id] ?? 0]?.name).filter(Boolean).join(' · ')}</p>
+        <Suspense fallback={<p role="status">Loading game…</p>}><Game key={run} decisions={build.recipes} /></Suspense>
       </section>
     </main>
     {notebook && <Notebook questions={questions} choices={choices} onClose={() => setNotebook(false)} />}

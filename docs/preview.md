@@ -16,7 +16,7 @@ Use the following instructions for startup:
 
 > From the Purple repository, start `npm run dev` and leave it running. Verify that `http://127.0.0.1:4173/` returns the Little Worlds page. Configure the private HTTP Preview for port **4173** and surface its link. If a forwarded hostname triggers Vite's host check, allow that exact hostname with `__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS`.
 
-For a first smoke check, run `PREVIEW_URL=http://localhost:4173 npm run capture`. The capture exercises the existing choices, adds Double jump, verifies it in the Notebook and compiles it. It also exercises the phone layout.
+For a first smoke check, run `PREVIEW_URL=http://localhost:4173 npm run capture`. The capture exercises keyboard focus, zooming, creation of a preset-based option, switching game type, compiling the adventure, collecting a gem, and trying the phone controls.
 
 Ask for a capture of the interaction you want to inspect. For the starting flow, run:
 

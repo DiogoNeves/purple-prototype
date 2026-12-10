@@ -1,18 +1,25 @@
 import { useEffect, useRef, useState } from 'react';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp } from 'lucide-react';
 import * as THREE from 'three';
+import { playAdventure } from './adventure';
 
 const routes = [
   [[-4, -1.2, 3], [-1.5, -0.6, 1.5], [0.7, 0, 1.45], [3.15, 0.65, 2]],
   [[-4, -1.2, 3], [-0.8, -0.75, 1.65], [2.95, -0.15, 2.15]],
   [[-4, -1.2, 3], [-1.8, -0.4, 1.2], [0.1, 0.45, 1.15], [2.4, 1.35, 1.6]],
 ];
-const keys = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'jump', ' ': 'jump', Shift: 'dash' };
+const platformerKeys = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'jump', ' ': 'jump', Shift: 'dash' };
+const adventureKeys = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Shift: 'sprint' };
+const heldActions = new Set(['left', 'right', 'up', 'down', 'sprint']);
 
 export default function Game({ decisions }) {
   const surface = useRef(null);
   const input = useRef(new Set());
   const [message, setMessage] = useState('');
   const [restart, setRestart] = useState(0);
+  const [keyboardActive, setKeyboardActive] = useState(false);
+  const adventure = decisions['game-type'] === 1;
+  const canSprint = decisions['adventure-movement'] === 1;
   const canDash = decisions.mechanic === 1;
   const exploration = decisions.mechanic === 2;
   const canDoubleJump = decisions.mechanic === 3;
@@ -24,12 +31,24 @@ export default function Game({ decisions }) {
     let renderer;
     try {
       const canvas = document.createElement('canvas');
-      const context = canvas.getContext('webgl2', { alpha: false, antialias: true });
+      const context = canvas.getContext('webgl2', { alpha: false, antialias: !adventure });
       if (!context) throw new Error('WebGL 2 unavailable');
       renderer = new THREE.WebGLRenderer({ canvas, context });
     } catch {
       const frame = requestAnimationFrame(() => setMessage('This browser could not start the Three.js preview. WebGL 2 is required.'));
       return () => cancelAnimationFrame(frame);
+    }
+
+    renderer.domElement.setAttribute('aria-label', 'Little Worlds game');
+    container.append(renderer.domElement);
+    if (adventure) {
+      const stop = playAdventure(container, renderer, input, decisions, setMessage);
+      return () => {
+        stop();
+        renderer.domElement.remove();
+        renderer.dispose();
+        input.current.clear();
+      };
     }
 
     const scene = new THREE.Scene();
@@ -38,8 +57,6 @@ export default function Game({ decisions }) {
     camera.position.set(0, 3.25, 11);
     camera.lookAt(0, 0.3, 0);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.domElement.setAttribute('aria-label', 'Little Worlds game');
-    container.append(renderer.domElement);
 
     function box(size, color, position) {
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), new THREE.MeshBasicMaterial({ color }));
@@ -155,21 +172,22 @@ export default function Game({ decisions }) {
       renderer.dispose();
       input.current.clear();
     };
-  }, [canDash, canDoubleJump, layout, restart, starsMode]);
+  }, [adventure, canDash, canDoubleJump, decisions, layout, restart, starsMode]);
 
   function keyboard(event, down) {
-    const action = keys[event.key];
+    const action = (adventure ? adventureKeys : platformerKeys)[event.key];
     if (!action || event.target !== surface.current) return;
+    if (!down && heldActions.has(action)) input.current.delete(action);
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
     event.preventDefault();
     if (down && !event.repeat) input.current.add(action);
-    if (!down && (action === 'left' || action === 'right')) input.current.delete(action);
   }
 
-  function touchButton(label, action) {
+  function touchButton(label, action, Icon) {
     const release = () => {
-      if (action === 'left' || action === 'right') input.current.delete(action);
+      if (heldActions.has(action)) input.current.delete(action);
     };
-    return <button key={action} className="secondary" onPointerDown={event => {
+    return <button key={action} className="secondary" aria-label={label} data-action={action} onPointerDown={event => {
       event.currentTarget.setPointerCapture(event.pointerId);
       input.current.add(action);
     }} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}
@@ -177,16 +195,39 @@ export default function Game({ decisions }) {
         if (event.detail !== 0) return;
         input.current.add(action);
         setTimeout(release, 120);
-      }}>{label}</button>;
+      }}>{Icon ? <Icon aria-hidden="true" /> : label}</button>;
   }
 
   return <div className="game">
-    <div className="game-surface" ref={surface} tabIndex={0} aria-label="Game preview. Focus to use keyboard controls."
-      onKeyDown={event => keyboard(event, true)} onKeyUp={event => keyboard(event, false)} onBlur={() => input.current.clear()} />
-    <p className="controls-hint">Arrow keys to move, Space to jump{canDash && ', Shift to dash'}.{canDoubleJump && ' Jump again in mid-air.'}{starsMode && ' Collect the stars.'}</p>
+    <div className={`game-surface${keyboardActive ? ' keyboard-active' : ''}`} ref={surface} tabIndex={0}
+      role="group" aria-label="Game preview. Focus to use keyboard controls. Press Escape to return to decisions."
+      onClick={() => surface.current.focus()} onFocus={() => setKeyboardActive(true)}
+      onKeyDown={event => keyboard(event, true)} onKeyUp={event => keyboard(event, false)} onBlur={() => {
+        input.current.clear();
+        setKeyboardActive(false);
+      }} />
+    <div className="game-keyboard">
+      <button className="quiet" onClick={() => surface.current.focus()}>Play with keyboard</button>
+      <span role="status">{keyboardActive ? 'Keyboard in game · Esc for decisions' : ''}</span>
+    </div>
+    {adventure
+      ? <p className="controls-hint">Arrow keys to walk{canSprint && ', hold Shift to sprint'}. {decisions['adventure-goal'] === 1 ? 'Find three gems to open the gate.' : 'Follow the trail to the gate.'}</p>
+      : <p className="controls-hint">Arrow keys to move, Space to jump{canDash && ', Shift to dash'}.{canDoubleJump && ' Jump again in mid-air.'}{starsMode && ' Collect the stars.'}</p>}
     <div className="game-controls">
-      {touchButton('Left', 'left')}{touchButton('Right', 'right')}{touchButton('Jump', 'jump')}{canDash && touchButton('Dash', 'dash')}
-      <button className="secondary" onClick={() => { setMessage(''); setRestart(value => value + 1); }}>Restart</button>
+      {adventure ? <div className="direction-pad" role="group" aria-label="Walk">
+        {touchButton('Up', 'up', ArrowUp)}
+        {touchButton('Left', 'left', ArrowLeft)}
+        {touchButton('Down', 'down', ArrowDown)}
+        {touchButton('Right', 'right', ArrowRight)}
+      </div> : <>{touchButton('Left', 'left')}{touchButton('Right', 'right')}</>}
+      {adventure
+        ? canSprint && touchButton('Sprint', 'sprint')
+        : <>{touchButton('Jump', 'jump')}{canDash && touchButton('Dash', 'dash')}</>}
+      <button className="secondary" onClick={() => {
+        input.current.clear();
+        setMessage('');
+        setRestart(value => value + 1);
+      }}>Restart</button>
     </div>
     {message && <p role="status">{message}</p>}
   </div>;
