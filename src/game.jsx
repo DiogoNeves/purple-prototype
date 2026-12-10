@@ -12,12 +12,13 @@ const platformerKeys = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'jump'
 const adventureKeys = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Shift: 'sprint' };
 const heldActions = new Set(['left', 'right', 'up', 'down', 'sprint']);
 
-export default function Game({ decisions }) {
+export default function Game({ decisions, initialLevel }) {
   const surface = useRef(null);
   const input = useRef(new Set());
   const [message, setMessage] = useState('');
   const [restart, setRestart] = useState(0);
   const [keyboardActive, setKeyboardActive] = useState(false);
+  const [level, setLevel] = useState(initialLevel);
   const adventure = decisions['game-type'] === 1;
   const canSprint = decisions['adventure-movement'] === 1;
   const canDash = decisions.mechanic === 1;
@@ -43,7 +44,11 @@ export default function Game({ decisions }) {
     renderer.domElement.setAttribute('aria-label', 'Little Worlds game');
     container.append(renderer.domElement);
     if (adventure) {
-      const stop = playAdventure(container, renderer, input, decisions, setMessage);
+      const stop = playAdventure(container, renderer, input, decisions, setMessage, level, () => {
+        input.current.clear();
+        setMessage('');
+        setLevel(previous => previous + 1);
+      });
       return () => {
         stop();
         renderer.domElement.remove();
@@ -181,7 +186,7 @@ export default function Game({ decisions }) {
       renderer.forceContextLoss();
       input.current.clear();
     };
-  }, [adventure, canDash, canDoubleJump, decisions, layout, restart, starsMode, useCheckpoint]);
+  }, [level, adventure, canDash, canDoubleJump, decisions, layout, restart, starsMode, useCheckpoint]);
 
   function keyboard(event, down) {
     const action = (adventure ? adventureKeys : platformerKeys)[event.key];
@@ -207,7 +212,10 @@ export default function Game({ decisions }) {
       }}>{Icon ? <Icon aria-hidden="true" /> : label}</button>;
   }
 
-  return <div className="game">
+  const quest = level === 1 ? decisions['adventure-goal'] : decisions[`quest-${level}`];
+  const journey = decisions['exit-1'] > 0;
+  return <div className={decisions.art === 1 ? 'game pocket' : 'game'}>
+    {journey && <p className="level-title" role="status">Level {level} · {level === 1 ? 'Home island' : decisions[`exit-${level - 1}-name`]}</p>}
     <div className={`game-surface${keyboardActive ? ' keyboard-active' : ''}`} ref={surface} tabIndex={0}
       role="group" aria-label="Game preview. Focus to use keyboard controls. Press Escape to return to decisions."
       onClick={() => surface.current.focus()} onFocus={() => setKeyboardActive(true)}
@@ -220,7 +228,7 @@ export default function Game({ decisions }) {
       <span role="status">{keyboardActive ? 'Keyboard in game · Esc for decisions' : ''}</span>
     </div>
     {adventure
-      ? <p className="controls-hint">Arrow keys to walk{canSprint && ', hold Shift to sprint'}. {decisions['adventure-goal'] === 1 ? 'Find three gems to open the gate.' : decisions['adventure-trail'] === 1 ? 'Find the gate.' : 'Follow the trail to the gate.'}</p>
+      ? <p className="controls-hint">Arrow keys to walk{canSprint && ', hold Shift to sprint'}. {quest === undefined ? 'Explore the terrain.' : quest === 1 ? 'Find three gems to open the gate.' : decisions['adventure-trail'] === 1 ? 'Find the gate.' : 'Follow the trail to the gate.'}</p>
       : <p className="controls-hint">Arrow keys to move, Space to jump{canDash && ', Shift to dash'}.{canDoubleJump && ' Jump again in mid-air.'}{starsMode && ' Collect the stars.'}</p>}
     <div className="game-controls">
       {adventure ? <div className="direction-pad" role="group" aria-label="Walk">
@@ -235,6 +243,7 @@ export default function Game({ decisions }) {
       <button className="secondary" onClick={() => {
         input.current.clear();
         setMessage('');
+        setLevel(1);
         setRestart(value => value + 1);
       }}>Restart</button>
     </div>

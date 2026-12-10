@@ -13,7 +13,9 @@ Purple is a way to make and test decisions while developing a project. Use this 
 
 ## Starting loop
 
-The starting preview is a side-view platformer. Open **Game type → Trade-offs** and select **Isometric adventure** to try it immediately and open its follow-up questions. Try a river crossing and a gem quest and the preview plays them together.
+Start with two open questions, **Game type** and **Art style**. Trying an answer briefly shows work in progress before the outline and game update. This transition runs locally. The two art directions are colour pixels and pocket monochrome.
+
+Try **Isometric adventure**, lay out the island and give the explorer a quest. The quest opens **Beyond level 1**. Choose a frost pass or amber ruins to build the next level, then decide its objective and hazards. Each gate can lead to another level or finish the journey. To author a destination, add an option to a gate decision, name it, choose its biome and place its exit on the map. The marked trail routes to that tile.
 
 Use **Add an option** in Trade-offs to name a variant and choose its playable preset. Double jump is available as a preset under Core mechanic. The outline and preview apply drafts together. **Choose option** also saves any draft answers above that question in its branch, which the card lists before you choose. **Use chosen decisions** clears the drafts. **Run experiment** restarts the current trial and **Compile** restarts with the chosen decisions. The browser saves choices and added options locally. **Notebook** exports the active chosen branch. Ask AI uses a scripted response.
 

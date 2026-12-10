@@ -6,12 +6,13 @@ import {
   BookOpen, Check, ChevronDown, ChevronRight, FlaskConical, Hammer,
   Minus, Plus, Scale, Sparkles, Undo2, Workflow, X,
 } from 'lucide-react';
-import { aspects, buildQuestions, demoMechanic, matchesAspect, notebookText, resolveBuild, startingPoints } from './decisions';
+import { aspects, buildQuestions, demoMechanic, matchesAspect, notebookText, resolveBuild } from './decisions';
+import { gate, gateTiles, size, start } from './island';
 import cover from './little-worlds.jpg';
 
 const Game = lazy(() => import('./game'));
 const gameplay = { id: 'gameplay', title: 'Gameplay' };
-const sections = [{ id: 'direction', title: 'Direction' }, gameplay];
+const sections = [gameplay];
 const storageKey = 'purple-little-worlds-v1';
 const listFormat = new Intl.ListFormat('en-GB');
 const tools = [
@@ -22,7 +23,13 @@ const tools = [
 
 function readProject() {
   try {
-    return JSON.parse(localStorage.getItem(storageKey)) ?? {};
+    const saved = JSON.parse(localStorage.getItem(storageKey)) ?? {};
+    const answers = saved.choices ?? {};
+    // Older projects could answer platformer questions before choosing a game type.
+    if (answers['game-type'] === undefined && ['mechanic', 'level', 'progression', 'fall-recovery'].some(id => id in answers)) answers['game-type'] = 0;
+    if (answers.level === undefined && 'fall-recovery' in answers) answers.level = 0;
+    if (answers['adventure-map'] === undefined && ['adventure-trail', 'adventure-collision'].some(id => id in answers)) answers['adventure-map'] = 0;
+    return saved;
   } catch {
     return {};
   }
@@ -68,25 +75,51 @@ function OptionList({ question, selected, onSelect, details = false }) {
   </div>;
 }
 
+function GateMap({ biome, selected, onSelect }) {
+  const available = new Set(gateTiles(biome).map(tile => tile.join(',')));
+  return <fieldset className="gate-map">
+    <legend>Place the exit</legend>
+    <div className="tile-map">
+      {Array.from({ length: size * size }, (_, index) => {
+        const x = index % size;
+        const z = Math.floor(index / size);
+        const key = `${x},${z}`;
+        if (!available.has(key)) {
+          const entrance = x === start[0] && z === start[1];
+          return <span key={key} className={biome === 1 && x === 4 ? 'stream' : 'landmark'}
+            title={entrance ? 'Entrance' : undefined}>{entrance ? '↗' : ''}</span>;
+        }
+        return <input key={key} type="radio" name="exit-tile" aria-label={`Column ${x + 1}, row ${z + 1}`}
+          checked={x === selected[0] && z === selected[1]} onChange={() => onSelect([x, z])} />;
+      })}
+    </div>
+    <small>↗ Entrance · ◆ Exit</small>
+  </fieldset>;
+}
+
 function AddOptionForm({ item, onAdd, onClose }) {
   const [name, setName] = useState('');
   const [summary, setSummary] = useState('');
   const [base, setBase] = useState('0');
   const presets = item.id === 'mechanic' ? [...item.options, demoMechanic] : item.options;
+  const preset = presets[Number(base)];
+  const recipe = preset === demoMechanic ? 3 : preset.recipe ?? Number(base);
+  const destination = item.id.startsWith('exit-') && recipe > 0;
+  const [gatePosition, setGatePosition] = useState(null);
+  const selectedGate = gatePosition ?? preset.gate ?? gate;
   const duplicate = item.options.some(option => option.name.toLowerCase() === name.trim().toLowerCase());
 
   return <form className="option-form" onSubmit={event => {
     event.preventDefault();
     if (!name.trim() || duplicate) return;
-    const preset = presets[Number(base)];
-    const recipe = preset === demoMechanic ? 3 : preset.recipe ?? Number(base);
-    onAdd({ ...preset, name: name.trim(), summary: summary.trim() || preset.summary, recipe });
+    onAdd({ ...preset, name: name.trim(), summary: summary.trim() || preset.summary, recipe, ...(destination && { gate: selectedGate }) });
   }}>
     <label>Option name<input autoFocus required maxLength={48} value={name} onChange={event => setName(event.target.value)} /></label>
     <label>Notes <span>(optional)</span><input maxLength={160} value={summary} onChange={event => setSummary(event.target.value)} /></label>
-    <label>Playable preset<select value={base} onChange={event => setBase(event.target.value)}>
+    <label>Playable preset<select value={base} onChange={event => { setBase(event.target.value); setGatePosition(null); }}>
       {presets.map((preset, index) => <option key={index} value={index}>{preset.name}</option>)}
     </select></label>
+    {destination && <GateMap biome={recipe} selected={selectedGate} onSelect={setGatePosition} />}
     {duplicate && <p role="status">An option with that name already exists.</p>}
     <div className="actions">
       <button className="primary" disabled={!name.trim() || duplicate}>Add option</button>
@@ -124,6 +157,8 @@ function App() {
   const [choices, setChoices] = useState(saved.choices ?? {});
   const [additions, setAdditions] = useState(saved.additions ?? {});
   const [editing, setEditing] = useState(false);
+  const [lastEdit, setLastEdit] = useState('');
+  const [pending, setPending] = useState(null);
   const [drafts, setDrafts] = useState({});
   const [tool, setTool] = useState(null);
   const [notebook, setNotebook] = useState(false);
@@ -138,17 +173,30 @@ function App() {
   const previewChoices = { ...choices, ...drafts };
   const questions = buildQuestions(previewChoices, additions);
   const visibleQuestions = questions.filter(item => inAspect(item, aspect, questions));
-  const visibleStartingPoints = startingPoints.filter(item => matchesAspect(item, aspect));
+
   const hasActiveDrafts = questions.some(item => Object.hasOwn(drafts, item.id));
   const recipeKey = JSON.stringify(resolveBuild(questions, previewChoices));
   const recipes = useMemo(() => JSON.parse(recipeKey), [recipeKey]);
+  const levelEdit = /^(exit|quest|hazard)-(\d+)$/.exec(lastEdit);
+  let previewLevel = 1;
+  if (levelEdit && Object.hasOwn(recipes, lastEdit)) {
+    previewLevel = Number(levelEdit[2]);
+    if (levelEdit[1] === 'exit' && recipes[lastEdit] > 0) previewLevel++;
+  }
   const question = questions.find(({ id }) => id === focused);
   const ready = chosenQuestions.filter(item => choices[item.id] !== undefined).length;
   const zoomedQuestion = questions.find(item => item.id === zoom);
   const zoomedSection = sections.find(item => item.id === zoom);
-  const currentSection = zoomedQuestion ? gameplay : zoomedSection;
+  const currentSection = zoomedSection ?? gameplay;
   const ancestors = ancestorsOf(zoomedQuestion, questions);
   const breadcrumbs = zoomedQuestion ? [gameplay, ...ancestors] : [];
+
+  useLayoutEffect(() => {
+    if (zoom && !zoomedSection && !zoomedQuestion) {
+      setZoom(gameplay.id);
+      pendingFocus.current = 'outline-title';
+    }
+  }, [zoom, zoomedSection, zoomedQuestion]);
 
   useLayoutEffect(() => {
     if (!pendingFocus.current) return;
@@ -200,13 +248,30 @@ function App() {
   }
 
   function updateDraft(id, index) {
-    setDrafts(previous => {
-      const next = { ...previous, [id]: index };
-      if (index === (choices[id] ?? 0)) delete next[id];
+    setPending(previous => {
+      const next = { ...previous };
+      delete next[id];
+      next[id] = index;
       return next;
     });
     setStatus('');
   }
+
+  useEffect(() => {
+    if (!pending) return;
+    const timer = setTimeout(() => {
+      setDrafts(previous => {
+        const next = { ...previous, ...pending };
+        for (const id of Object.keys(pending)) {
+          if (next[id] === choices[id]) delete next[id];
+        }
+        return next;
+      });
+      setLastEdit(Object.keys(pending).at(-1));
+      setPending(null);
+    }, window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 850);
+    return () => clearTimeout(timer);
+  }, [pending, choices]);
 
   function draftedAncestors(item) {
     return ancestorsOf(item, questions).filter(parent => Object.hasOwn(drafts, parent.id));
@@ -237,6 +302,8 @@ function App() {
       setTool(null);
       setEditing(false);
     }
+    setPending(null);
+    setLastEdit('');
     setDrafts({});
     setStatus('');
   }
@@ -264,7 +331,6 @@ function App() {
     const next = ordered.find(item => matchesAspect(item, aspect) && choices[item.id] === undefined);
     if (next) {
       pendingFocus.current = `${next.id}-question`;
-      if (zoom === 'direction') setZoom(gameplay.id);
       if (zoomedQuestion && zoom !== next.id && !ancestorsOf(next, questions).includes(zoomedQuestion)) {
         setZoom(gameplay.id);
       }
@@ -335,8 +401,8 @@ function App() {
     const isDraft = Object.hasOwn(drafts, item.id);
     const answer = item.options[previewChoices[item.id]];
     const chosen = answer && !isDraft;
-    const selected = previewChoices[item.id] ?? 0;
-    const option = item.options[selected];
+    const selected = pending?.[item.id] ?? previewChoices[item.id];
+    const option = item.options[selected ?? 0];
     const Arrow = open ? ChevronDown : ChevronRight;
     const cardId = `${item.id}-details`;
     const questionId = `${item.id}-question`;
@@ -384,6 +450,7 @@ function App() {
             onClick={event => toggleTool(item, label, event.detail === 0)}><Icon /></button>)}
         </div>
       </div>
+      {pending && Object.hasOwn(pending, item.id) && <div className="working" role="status"><Sparkles /> Updating Little Worlds…</div>}
       {open && <div className="nested" id={optionsId}>
         <div className="question-meta"><span>{item.stage}</span>{item.critical && !chosen && <span>Critical</span>}</div>
         <OptionList question={item} selected={selected} onSelect={index => updateDraft(item.id, index)} />
@@ -402,25 +469,25 @@ function App() {
               setEditing(false);
             }} />
             : <button id={`${item.id}-add-option`} className="next add-option" onClick={() => setEditing(true)}><Plus /> Add an option</button>}
-          <dl className="trade-offs">
+          {selected !== undefined && <dl className="trade-offs">
             <div><dt><span className="gain"><Plus /></span>Gains</dt><dd>{option.gains}</dd></div>
             <div><dt><span className="cost"><Minus /></span>Costs</dt><dd>{option.costs}</dd></div>
             <div><dt><span><Undo2 /></span>Hard to undo</dt><dd>{option.undo}</dd></div>
-          </dl>
+          </dl>}
           {parentTrials.length > 0 && <p className="prompt">Also chooses {listFormat.format(parentTrials)}.</p>}
           <div className="actions">
-            <button className="primary" onClick={() => setChoice(item, selected)}><Check /> Choose option</button>
-            <button className="secondary" onClick={runExperiment}><FlaskConical /> Run experiment</button>
+            <button className="primary" disabled={!!pending || selected === undefined} onClick={() => setChoice(item, selected)}><Check /> Choose option</button>
+            <button className="secondary" disabled={!!pending || selected === undefined} onClick={runExperiment}><FlaskConical /> Run experiment</button>
           </div>
         </>}
         {active === 'Experiment' && <>
-          <p className="prompt">Try {option.name} in Little Worlds.</p>
-          <button className="secondary" onClick={runExperiment}><FlaskConical /> Run experiment</button>
+          <p className="prompt">{selected === undefined ? 'Select an option to try it in Little Worlds.' : `Try ${option.name} in Little Worlds.`}</p>
+          <button className="secondary" disabled={!!pending || selected === undefined} onClick={runExperiment}><FlaskConical /> Run experiment</button>
         </>}
         {active === 'Ask AI' && <>
           <p className="prompt">Sample AI response for {item.title.toLowerCase()}.</p>
-          <button className="secondary" onClick={() => setAiReplies(previous => ({ ...previous, [item.id]: selected }))}><Sparkles /> What should I test first?</button>
-          {aiReplies[item.id] === selected && <p className="status" role="status">Try {option.name.toLowerCase()}. {option.gains} Watch for this trade-off: {option.costs}</p>}
+          <button className="secondary" disabled={selected === undefined} onClick={() => setAiReplies(previous => ({ ...previous, [item.id]: selected }))}><Sparkles /> What should I test first?</button>
+          {selected !== undefined && aiReplies[item.id] === selected && <p className="status" role="status">Try {option.name.toLowerCase()}. {option.gains} Watch for this trade-off: {option.costs}</p>}
         </>}
         {status && <p className="status" role="status">{status}</p>}
       </section>}
@@ -438,7 +505,7 @@ function App() {
         <button className="primary compile" title="Restart the preview with chosen decisions" onClick={() => {
           useChosenDecisions();
           restartPreview();
-        }}><Hammer /> Compile <span>· {2 + ready}</span></button>
+        }}><Hammer /> Compile <span>· {ready}</span></button>
       </div>
     </header>
     <main className="workspace">
@@ -465,7 +532,7 @@ function App() {
         <div className={zoom ? 'project zoomed-project' : 'project'}>
           {!zoom && <img src={cover} alt="" width="136" height="132" />}
           <div><h1 id="outline-title" tabIndex={-1}>{zoomedQuestion?.title ?? zoomedSection?.title ?? 'Little Worlds'}</h1>
-            {!zoom && <p>Build a small pixel-art game for the web.</p>}
+            {!zoom && <p>Build a small game, one decision at a time.</p>}
             {zoomedQuestion && <p>{zoomedQuestion.prompt}</p>}
           </div>
         </div>
@@ -499,16 +566,13 @@ function App() {
                   }}><SectionCaret /> {section.title}</button>
               </div>}
               {branchOpen && <ul className={zoom ? 'decision-branch zoomed-branch' : 'decision-branch'} role="list">
-                {section.id === 'direction' && !zoomedQuestion && visibleStartingPoints.map(({ question, answer }) =>
-                  <li className="fixed" key={question}><span className="rail-dot" /><span className="done"><Check /></span><span>{question}: <strong>{answer}</strong></span></li>,
-                )}
                 {visibleQuestions.filter(item => zoomedQuestion ? item.id === zoomedQuestion.id :
                   !item.parent && section === gameplay).map(renderQuestion)}
               </ul>}
             </li>;
           })}
         </ul>
-        <button className="next" onClick={nextQuestion}><Plus /> Next question</button>
+        <button className="next" disabled={!!pending} onClick={nextQuestion}><Plus /> Next question</button>
         {!tool && status && <p className="status" role="status">{status}</p>}
       </section>
 
@@ -526,7 +590,11 @@ function App() {
             preview.current?.focus({ preventScroll: true });
           }}>Use chosen decisions</button>
         </div>}
-        <Suspense fallback={<p role="status">Loading game…</p>}><Game key={`${run}:${recipeKey}`} decisions={recipes} /></Suspense>
+        {previewChoices['game-type'] === undefined
+          ? <div className="empty-game">Choose a game type to start building.</div>
+          : <Suspense fallback={<p role="status">Loading game…</p>}>
+            <Game key={`${run}:${previewLevel}:${recipeKey}`} decisions={recipes} initialLevel={previewLevel} />
+          </Suspense>}
       </section>
     </main>
     {notebook && <Notebook questions={chosenQuestions} choices={choices} onClose={() => setNotebook(false)} />}

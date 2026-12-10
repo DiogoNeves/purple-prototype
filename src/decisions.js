@@ -6,10 +6,14 @@ export const demoMechanic = {
   undo: 'Medium — later levels may rely on the extra height.',
 };
 
-export const startingPoints = [
-  { question: 'Target platform', answer: 'Web browser', aspect: 'implementation' },
-  { question: 'Visual style', answer: 'Pixel art', aspect: 'design' },
-];
+const artStyle = {
+  id: 'art', title: 'Art style', stage: 'Direction', aspect: 'design',
+  prompt: 'How should the world look?',
+  options: [
+    { name: 'Colour pixels', summary: 'Bright terrain and a full-colour explorer.', gains: 'Landmarks read by colour.', costs: 'A wider palette to balance.', undo: 'Low — switch the palette.' },
+    { name: 'Pocket monochrome', summary: 'An olive-green handheld print.', gains: 'A compact, distinctive silhouette.', costs: 'Landmarks rely on contrast.', undo: 'Low — restore full colour.' },
+  ],
+};
 
 export const aspects = [
   { id: 'all', title: 'All' },
@@ -57,7 +61,7 @@ export const questions = [
     title: 'Level design',
     prompt: 'What shape should the first level take?',
     stage: 'Build',
-    aspect: 'design',
+    aspect: 'shared',
     options: [
       { name: 'Gentle climb', summary: 'A short climb that teaches the jump.', gains: 'Easy to learn by playing.', costs: 'Limited replay value.', undo: 'Low — swap the platform layout.' },
       { name: 'Long jumps', summary: 'Fewer platforms with wider gaps.', gains: 'Makes timing matter.', costs: 'Mistakes carry more weight.', undo: 'Low — shorten the gaps.' },
@@ -104,7 +108,7 @@ const adventureQuestions = [
     ],
   },
   {
-    id: 'adventure-map', parent: 'game-type', requires: 1, title: 'Island layout', stage: 'Build', aspect: 'design', prompt: 'Where should the route take the explorer?',
+    id: 'adventure-map', parent: 'game-type', requires: 1, title: 'Island layout', stage: 'Build', aspect: 'shared', prompt: 'Where should the route take the explorer?',
     options: [
       { name: 'Woodland clearing', summary: 'Find the gate past a cluster of trees.', gains: 'Landmarks make the island easy to learn.', costs: 'One small area to explore.', undo: 'Low — terrain is independent of movement.' },
       { name: 'River crossing', summary: 'Find the bridge and cross to the far bank.', gains: 'The bridge gives the journey a landmark.', costs: 'One narrow crossing channels the route.', undo: 'Low — swap the terrain preset.' },
@@ -143,6 +147,21 @@ const adventureQuestions = [
   },
 ];
 
+const destinations = [
+  { name: 'End the journey', summary: 'Finish the adventure at this gate.', gains: 'A short, complete game.', costs: 'No onward route.', undo: 'Low — open the gate again.' },
+  { name: 'Frost pass', summary: 'Cross an icy stream between snow-covered pines.', gains: 'A tight mountain crossing.', costs: 'Less room to roam.', undo: 'Low — change the destination.' },
+  { name: 'Amber ruins', summary: 'Wind between sandstone pillars to the old arch.', gains: 'An open ruin to explore.', costs: 'The exit is less obvious.', undo: 'Low — change the destination.' },
+];
+
+const islandQuest = adventureQuestions.find(question => question.id === 'adventure-goal');
+
+function onward(level, parent) {
+  return {
+    id: `exit-${level}`, parent, title: `Beyond level ${level}`, stage: 'Build', aspect: 'design',
+    prompt: 'What should the player find beyond this gate?', options: destinations,
+  };
+}
+
 function recipeFor(question, choices) {
   const index = choices[question.id] ?? 0;
   return question.options[index]?.recipe ?? index;
@@ -150,27 +169,51 @@ function recipeFor(question, choices) {
 
 export function buildQuestions(choices, additions) {
   const active = new Map();
-  for (const question of [gameType, ...questions, ...adventureQuestions]) {
+  const candidates = [gameType, ...questions, ...adventureQuestions, artStyle, onward(1, 'adventure-goal')];
+  for (const question of candidates) {
     if (question.parent) {
       const parent = active.get(question.parent);
-      if (!parent || (question.requires !== undefined && recipeFor(parent, choices) !== question.requires)) continue;
+      if (!parent || choices[parent.id] === undefined || (question.requires !== undefined && recipeFor(parent, choices) !== question.requires)) continue;
     }
-    active.set(question.id, {
+    const item = {
       ...question, options: [...question.options, ...(additions[question.id] ?? [])],
-    });
+    };
+    active.set(item.id, item);
+    if (item.id.startsWith('exit-') && choices[item.id] !== undefined && recipeFor(item, choices) > 0) {
+      const level = Number(item.id.slice(5)) + 1;
+      const quest = { ...islandQuest, id: `quest-${level}`, parent: item.id,
+        requires: undefined, title: `Level ${level} objective` };
+      const hazard = {
+        id: `hazard-${level}`, parent: quest.id, title: `Level ${level} hazard`, stage: 'Build', aspect: 'design',
+        prompt: 'What should the explorer encounter on the way?',
+        options: [
+          { name: 'Quiet passage', summary: 'Give the explorer time to look around.', gains: 'An unhurried route.', costs: 'Less pressure at the crossing.', undo: 'Low — introduce a patrol.' },
+          { name: 'Patrolling wisp', summary: 'Dodge a roaming light. Touching it returns you to the entrance.', gains: 'A timing challenge along the trail.', costs: 'A collision costs progress along the route.', undo: 'Low — remove the patrol.' },
+        ],
+      };
+      candidates.push(quest, hazard, onward(level, quest.id));
+    }
   }
   return [...active.values()];
 }
 
 export function resolveBuild(questions, choices) {
-  return Object.fromEntries(questions.map(question => [question.id, recipeFor(question, choices)]));
+  const build = Object.fromEntries(questions.filter(question => choices[question.id] !== undefined)
+    .map(question => [question.id, recipeFor(question, choices)]));
+  for (const question of questions.filter(item => item.id.startsWith('exit-') && build[item.id] > 0)) {
+    const option = question.options[choices[question.id]];
+    build[`${question.id}-name`] = option.name;
+    if (option.gate) build[`${question.id}-gate`] = option.gate;
+  }
+  return build;
 }
 
 export function notebookText(questions, choices) {
   const entries = questions.map((question) => {
     const option = question.options[choices[question.id]];
     if (!option) return `## ${question.title}\n\nOpen. ${question.prompt}`;
-    return `## ${question.title}\n\nChosen option: ${option.name}\n\n- Gains: ${option.gains}\n- Costs: ${option.costs}\n- Reversibility: ${option.undo}`;
+    const exit = option.gate ? `\nExit tile: column ${option.gate[0] + 1}, row ${option.gate[1] + 1}` : '';
+    return `## ${question.title}\n\nChosen option: ${option.name}${exit}\n\n- Gains: ${option.gains}\n- Costs: ${option.costs}\n- Reversibility: ${option.undo}`;
   });
-  return ['# Little Worlds', ...startingPoints.map(({ question, answer }) => `- ${question}: ${answer}`), ...entries].join('\n\n') + '\n';
+  return ['# Little Worlds', ...entries].join('\n\n') + '\n';
 }

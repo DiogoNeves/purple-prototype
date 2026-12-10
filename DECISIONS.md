@@ -103,3 +103,11 @@ On the keyboard, arrow keys navigate questions and options, and Tab reaches the 
 **Decision** — Use the same draft choices to derive the outline and the live game. Show follow-ups immediately and combine active drafts. Choosing a follow-up also saves the draft answers above it in its branch. The card names those answers before saving.
 
 **Consequences** — Drafts in other branches wait until their branch is active again. Returning to the chosen decisions clears all drafts. The Notebook exports the chosen branch.
+
+## 0011 — Build the adventure through open questions
+
+**Accepted · 2026-12-10**
+
+Start with game type and art style unanswered. Trying an answer runs a short, simulated working transition, reveals relevant questions and updates the playable build. Reduced-motion mode skips the wait and animation.
+
+Each adventure gate can end the game or lead to a destination with its own objective and optional hazard. A custom destination carries its author’s name and exit placement into the game. The marked trail follows the authored exit. Decisions persist in the browser. Editing a later level opens it in the preview. Restart takes the player back to the first island.

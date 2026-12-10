@@ -25,7 +25,6 @@ async function choose(page, question, option) {
 async function open(page) {
   await page.goto(baseURL);
   await page.getByRole('heading', { name: 'Little Worlds' }).waitFor();
-  await page.locator('canvas').waitFor({ state: 'visible' });
   await page.evaluate(() => document.fonts.ready);
 }
 
@@ -48,6 +47,14 @@ try {
     assert.equal(await page.locator('.decision-card').count(), 0);
     await page.screenshot({ path: `${output}/decisions.png` });
 
+    assert.equal(await choiceRow(page, 'Core mechanic').count(), 0);
+    assert.equal(await page.getByText('Target platform').count(), 0);
+    await toolButton(page, 'Game type', 'Trade-offs').click();
+    assert.equal(await compare(page).locator('[aria-pressed=true]').count(), 0);
+    await compare(page).getByRole('button', { name: /Side-view platformer/ }).click();
+    await page.getByText('Updating Little Worlds…').waitFor();
+    await page.getByRole('button', { name: 'Choose option', exact: true }).click();
+    await page.getByRole('button', { name: 'Close details' }).click();
     const gameType = choiceRow(page, 'Game type');
     await gameType.press('ArrowDown');
     const mechanic = choiceRow(page, 'Core mechanic');
@@ -118,6 +125,7 @@ try {
     await toolButton(page, 'Game type', 'Trade-offs').click();
     await compare(page).getByRole('button', { name: /Isometric adventure/ }).click();
     await page.getByRole('button', { name: 'Close details' }).click();
+    await page.getByText('Updating Little Worlds…').waitFor({ state: 'detached' });
     await page.getByRole('button', { name: 'Next question' }).press('Enter');
     assert.equal(await focusIsOn(choiceRow(page, 'Movement')), true);
     await choiceRow(page, 'Movement').press('ArrowRight');
@@ -130,11 +138,11 @@ try {
     await toolButton(page, 'Island layout', 'Trade-offs').click();
     await compare(page).getByRole('button', { name: /River crossing/ }).click();
     const mapFollowUps = page.getByRole('list', { name: 'Island layout follow-ups' });
-    assert.equal(await choiceRow(mapFollowUps, 'Bridge width').count(), 1);
+    await choiceRow(mapFollowUps, 'Bridge width').waitFor();
     await toolButton(page, 'Bridge width', 'Trade-offs').click();
     await compare(page).getByRole('button', { name: /Narrow bridge/ }).click();
     await page.getByText('Also chooses Isometric adventure and River crossing.').waitFor();
-    assert.match(await bridge.innerText(), /Narrow bridge \(trial\)/);
+    await bridge.filter({ hasText: 'Narrow bridge (trial)' }).waitFor();
     assert.doesNotMatch(await preview.innerText(), /Isometric adventure|Walk and sprint|River crossing|Narrow bridge/);
     await page.getByRole('button', { name: 'Close details' }).click();
     await page.getByRole('navigation', { name: 'Outline breadcrumbs' }).getByRole('button', { name: 'Little Worlds' }).click();
@@ -219,6 +227,7 @@ try {
     await page.getByRole('heading', { name: 'Island layout', exact: true }).waitFor();
     assert.equal(await choiceRow(page, 'Trail visibility').count(), 0);
     assert.equal(await choiceRow(page, 'Quest').count(), 0);
+    await page.getByText('Updating Little Worlds…').waitFor({ state: 'detached' });
     await page.getByRole('button', { name: 'Next question' }).press('Enter');
     assert.equal(await focusIsOn(choiceRow(page, 'Tree collision')), true);
     await choose(page, 'Tree collision', /Trunk only/);
@@ -229,6 +238,55 @@ try {
     await switchAspect('All');
     assert.match(await choiceRow(page, 'Tree collision').innerText(), /Trunk only/);
     await page.getByRole('navigation', { name: 'Outline breadcrumbs' }).getByRole('button', { name: 'Little Worlds' }).click();
+
+    await choose(page, 'Art style', /Pocket monochrome/);
+    await page.locator('.pocket canvas').waitFor();
+    await toolButton(page, 'Beyond level 1', 'Trade-offs').click();
+    await page.getByRole('button', { name: 'Add an option' }).click();
+    await page.getByLabel('Option name').fill('Glasswater Pass');
+    await page.getByLabel('Playable preset').selectOption({ label: 'Frost pass' });
+    await page.getByRole('radio', { name: 'Column 7, row 2', exact: true }).check();
+    await page.getByRole('button', { name: 'Add option', exact: true }).click();
+    await page.getByRole('button', { name: 'Choose option', exact: true }).click();
+    await page.getByRole('button', { name: 'Close details' }).click();
+    await page.getByText('Level 2 · Glasswater Pass').waitFor();
+    await choose(page, 'Level 2 objective', /Reach the gate/);
+    await choose(page, 'Level 2 hazard', /Quiet passage/);
+    await choose(page, 'Beyond level 2', /Amber ruins/);
+    await choose(page, 'Level 3 objective', /Reach the gate/);
+    await choose(page, 'Beyond level 3', /End the journey/);
+    await choose(page, 'Quest', /Reach the gate/);
+    await page.reload();
+    await page.getByText('Level 1 · Home island').waitFor();
+    await page.getByRole('button', { name: 'Play with keyboard' }).press('Enter');
+    async function route(east, north, finalStep = 1) {
+      for (const [direction, distance] of [[east, 2], [north, 3], [east, 3], [north, 3], [east, finalStep]]) {
+        if (distance) await walk(...direction, distance);
+      }
+    }
+    const east = ['ArrowRight', 'ArrowDown'];
+    const west = ['ArrowLeft', 'ArrowUp'];
+    const north = ['ArrowRight', 'ArrowUp'];
+    const south = ['ArrowLeft', 'ArrowDown'];
+    await route(east, north);
+    await page.getByText('Level 2 · Glasswater Pass').waitFor();
+    await route(west, north, 0);
+    await page.getByText('Level 3 · Amber ruins').waitFor();
+    await page.clock.runFor(450);
+    await page.screenshot({ path: `${output}/third-level.png` });
+    await route(east, south);
+    await page.getByText('Adventure complete!').waitFor();
+    await page.getByRole('button', { name: 'Restart', exact: true }).click();
+    await page.getByText('Level 1 · Home island').waitFor();
+
+    await choose(page, 'Level 2 hazard', /Patrolling wisp/);
+    await page.getByRole('button', { name: 'Play with keyboard' }).press('Enter');
+    await page.getByText('Level 2 · Glasswater Pass').waitFor();
+    await walk(...west, 2);
+    await walk(...north, 3);
+    await page.clock.runFor(6000);
+    await page.getByText('The wisp sent you back to the entrance.').waitFor();
+    await page.keyboard.press('Escape');
 
     await choose(page, 'Game type', /Side-view platformer/);
     assert.match(await mechanic.innerText(), /Spring boots/);
@@ -244,18 +302,18 @@ try {
     const noOverflow = () => mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
     assert.equal(await noOverflow(), true);
     await mobile.getByText('Implementation', { exact: true }).tap();
-    assert.equal(await choiceRow(mobile, 'Fall recovery').count(), 1);
+    assert.equal(await choiceRow(mobile, 'Fall recovery').count(), 0);
     assert.equal(await choiceRow(mobile, 'Core mechanic').count(), 0);
     await mobile.getByRole('button', { name: 'Zoom into Game type' }).tap();
     await mobile.getByRole('heading', { name: 'Game type', exact: true }).waitFor();
     await toolButton(mobile, 'Game type', 'Trade-offs').tap();
     await compare(mobile).getByRole('button', { name: /Isometric adventure/ }).tap();
     await mobile.getByRole('button', { name: 'Up', exact: true }).waitFor();
-    assert.equal(await choiceRow(mobile, 'Tree collision').count(), 1);
+    assert.equal(await choiceRow(mobile, 'Tree collision').count(), 0);
     assert.equal(await choiceRow(mobile, 'Fall recovery').count(), 0);
     await mobile.getByRole('button', { name: 'Choose option', exact: true }).tap();
     await mobile.getByRole('button', { name: 'Close details' }).tap();
-    assert.equal(await choiceRow(mobile, 'Tree collision').count(), 1);
+    assert.equal(await choiceRow(mobile, 'Tree collision').count(), 0);
     assert.equal(await choiceRow(mobile, 'Fall recovery').count(), 0);
     const mobileCanvas = mobile.locator('canvas');
     await mobileCanvas.waitFor({ state: 'visible' });
@@ -282,6 +340,13 @@ try {
     await mobile.getByText('All', { exact: true }).tap();
     await choose(mobile, 'Island layout', /River crossing/);
     assert.equal(await choiceRow(mobile, 'Bridge width').isVisible(), true);
+    await choose(mobile, 'Quest', /Reach the gate/);
+    await choose(mobile, 'Beyond level 1', /Frost pass/);
+    await choose(mobile, 'Level 2 objective', /Reach the gate/);
+    await toolButton(mobile, 'Beyond level 2', 'Trade-offs').tap();
+    await mobile.getByRole('button', { name: 'Add an option' }).tap();
+    await mobile.getByLabel('Playable preset').selectOption({ label: 'Amber ruins' });
+    await mobile.getByRole('radio', { name: 'Column 7, row 2', exact: true }).check();
     assert.equal(await noOverflow(), true);
     await phone.close();
   } finally {

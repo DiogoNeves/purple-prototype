@@ -1,25 +1,30 @@
 import * as THREE from 'three';
 
-const size = 9;
-const start = [1, 7];
-const gate = [7, 1];
-const gems = [[2, 7], [3, 2], [6, 5]];
-const clearingTrees = [[1, 1], [1, 2], [2, 1], [2, 4], [5, 6], [6, 7], [7, 7], [7, 3]];
-const riverTrees = [[1, 1], [2, 1], [2, 4], [6, 7], [7, 7], [7, 3]];
+import { size, start, gate, gems, clearingTrees, riverTrees, pathToGate } from './island';
+
 const trail = [[1, 7], [2, 7], [3, 7], [3, 6], [3, 5], [3, 4], [4, 4], [5, 4], [6, 4], [6, 3], [6, 2], [6, 1], [7, 1]];
 const isAt = ([x, z], [column, row]) => x === column && z === row;
 
-export function playAdventure(container, renderer, input, decisions, setMessage) {
-  const river = decisions['adventure-map'] === 1;
-  const onBridge = row => row === 4 || (row === 5 && decisions['adventure-bridge'] !== 1);
+export function playAdventure(container, renderer, input, decisions, setMessage, level, advance) {
+  const biome = decisions[`exit-${level - 1}`];
+  const frost = biome === 1;
+  const ruins = biome === 2;
+  const river = level === 1 ? decisions['adventure-map'] === 1 : frost;
+  const orient = ([x, z]) => [level % 2 === 0 ? 8 - x : x, level % 3 === 0 ? 8 - z : z];
+  const spawn = orient(start);
+  const customGate = decisions[`exit-${level - 1}-gate`];
+  const pathTiles = (customGate ? pathToGate(biome, customGate) : trail).map(orient);
+  const onBridge = row => row === 4 || (row === (level % 3 === 0 ? 3 : 5) && decisions['adventure-bridge'] !== 1);
   const sprint = decisions['adventure-movement'] === 1;
-  const collecting = decisions['adventure-goal'] === 1;
+  const quest = level === 1 ? decisions['adventure-goal'] : decisions[`quest-${level}`];
+  const collecting = quest === 1;
   const showTrail = decisions['adventure-trail'] !== 1;
   const trunkOnly = decisions['adventure-collision'] === 1;
-  const trees = river ? riverTrees : clearingTrees;
+  const landscaped = level > 1 || decisions['adventure-map'] !== undefined;
+  const trees = landscaped ? (river ? riverTrees : clearingTrees).map(orient) : [];
   const obstacles = new Set(trees.map(([x, z]) => z * size + x));
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#cec4e4');
+  scene.background = new THREE.Color(frost ? '#bbcfd8' : ruins ? '#e6c6aa' : '#cec4e4');
   const camera = new THREE.OrthographicCamera(-8, 8, 6, -6, 0.1, 60);
   camera.position.set(15, 14, 15);
   camera.lookAt(4, 0, 4);
@@ -39,9 +44,9 @@ export function playAdventure(container, renderer, input, decisions, setMessage)
   for (let z = 0; z < size; z++) {
     for (let x = 0; x < size; x++) {
       const water = river && x === 4;
-      const path = showTrail && trail.some(tile => isAt(tile, [x, z]));
+      const path = landscaped && showTrail && pathTiles.some(tile => isAt(tile, [x, z]));
       const shade = (x + z * 3) % 4;
-      const grass = ['#567b57', '#5e865b', '#66895d', '#60845a'][shade];
+      const grass = frost ? ['#c5dcde','#dae8df','#a6c5cc','#bfd3cf'][shade] : ruins ? ['#ba9862','#c9aa76','#bc966b','#d6b77f'][shade] : ['#567b57', '#5e865b', '#66895d', '#60845a'][shade];
       box(scene, water ? '#527a9d' : '#554461', x, -0.35, z, 1, 0.6, 1);
       if (!water) box(scene, path ? '#a28768' : grass, x, -0.06, z, 1, 0.12, 1);
       if (water && onBridge(z)) {
@@ -56,15 +61,21 @@ export function playAdventure(container, renderer, input, decisions, setMessage)
   }
 
   for (const [x, z] of trees) {
+    if (ruins) {
+      box(scene, '#9c7858', x, 0.45, z, 0.45, 0.9, 0.45);
+      box(scene, '#d9b783', x, 0.91, z, 0.62, 0.12, 0.62);
+      continue;
+    }
     box(scene, '#765065', x, 0.32, z, 0.19, 0.64, 0.19);
     box(scene, '#355a53', x, 0.77, z, 0.73, 0.57, 0.69);
-    box(scene, '#527958', x - 0.08, 1.13, z, 0.47, 0.28, 0.51);
+    box(scene, frost ? '#dce9dd' : '#527958', x - 0.08, 1.13, z, 0.47, 0.28, 0.51);
   }
 
-  const [gateX, gateZ] = gate;
-  for (const offset of [-0.38, 0.38]) box(scene, '#65547c', gateX + offset, 0.48, gateZ, 0.2, 0.96, 0.23);
+  const [gateX, gateZ] = orient(customGate ?? gate);
+  for (const offset of quest === undefined ? [] : [-0.38, 0.38]) box(scene, '#65547c', gateX + offset, 0.48, gateZ, 0.2, 0.96, 0.23);
   const gateLight = box(scene, collecting ? '#a86a79' : '#f1c96b', gateX, 0.94, gateZ, 0.96, 0.18, 0.25);
-  const pickups = collecting ? gems.map(([x, z]) => box(scene, '#ffd466', x, 0.34, z, 0.24, 0.24, 0.24)) : [];
+  gateLight.visible = quest !== undefined;
+  const pickups = collecting ? gems.map(orient).map(([x, z]) => box(scene, '#ffd466', x, 0.34, z, 0.24, 0.24, 0.24)) : [];
 
   const player = new THREE.Group();
   scene.add(player);
@@ -73,7 +84,8 @@ export function playAdventure(container, renderer, input, decisions, setMessage)
   box(player, '#e8a785', 0, 0.43, 0, 0.23, 0.19, 0.22);
   box(player, '#51396b', 0, 0.56, 0, 0.34, 0.12, 0.31);
 
-  let [x, z] = start;
+  const wisp = decisions[`hazard-${level}`] === 1 ? box(scene, '#f885b3', 4, 0.4, 4, 0.38, 0.38, 0.38) : null;
+  let [x, z] = spawn;
   let previousTime;
   let finished = false;
   let inGate = false;
@@ -99,6 +111,14 @@ export function playAdventure(container, renderer, input, decisions, setMessage)
       const nextZ = z + (vertical - horizontal) * step;
       if (canWalk(nextX, z)) x = nextX;
       if (canWalk(x, nextZ)) z = nextZ;
+      if (wisp) {
+        wisp.position.x = 4 + Math.sin(time / 850) * 2;
+        wisp.rotation.y = time / 550;
+        if (Math.hypot(x - wisp.position.x, z - 4) < 0.35) {
+          [x, z] = spawn;
+          setMessage('The wisp sent you back to the entrance.');
+        }
+      }
       for (const pickup of pickups) {
         if (pickup.visible && Math.hypot(x - pickup.position.x, z - pickup.position.z) < 0.48) {
           pickup.visible = false;
@@ -109,10 +129,11 @@ export function playAdventure(container, renderer, input, decisions, setMessage)
       }
       const unlocked = pickups.every(pickup => !pickup.visible);
       if (unlocked) gateLight.material.color.set('#f1c96b');
-      const atGate = Math.hypot(x - gateX, z - gateZ) < 0.52;
+      const atGate = quest !== undefined && Math.hypot(x - gateX, z - gateZ) < 0.52;
       if (atGate && unlocked) {
         finished = true;
-        setMessage('You reached the gate!');
+        if (decisions[`exit-${level}`] > 0) advance();
+        else setMessage(level > 1 ? 'Adventure complete!' : 'You reached the gate!');
       } else if (atGate && !inGate) {
         setMessage('Find the remaining gems to open the gate.');
       }
