@@ -19,7 +19,7 @@ Try **Isometric adventure**, lay out the island and give the explorer a quest. T
 
 Use **Add an option** in Trade-offs to name a variant and choose its playable preset. Double jump is available as a preset under Core mechanic. The outline and preview apply drafts together. **Choose option** also saves any draft answers above that question in its branch, which the card lists before you choose. **Use chosen decisions** clears the drafts. **Run experiment** restarts the current trial and **Compile** restarts with the chosen decisions. The browser saves choices and added options locally. **Notebook** exports the active chosen branch. Ask AI uses a scripted response.
 
-Click a bullet to zoom into a section or question. The chevron expands it in place. Use breadcrumbs to return to a parent.
+Click a bullet to zoom into a section or question. The chevron beside a parent folds or unfolds its follow-ups. Click the question text to inspect its options. On a parent row, press Left to fold, Right to unfold, or Ctrl+Space to toggle the branch. Use breadcrumbs to return to a parent.
 
 Use **All**, **Design**, or **Implementation** to change which questions the outline shows. Zoom into **Island layout** and switch aspects to compare **Trail visibility** with **Tree collision**, with the chosen layout in view. **Next question** looks for an unanswered decision in the active aspect. The Notebook and game build use the whole project.
 

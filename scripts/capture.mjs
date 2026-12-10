@@ -255,6 +255,17 @@ try {
     await choose(page, 'Beyond level 2', /Amber ruins/);
     await choose(page, 'Level 3 objective', /Reach the gate/);
     await choose(page, 'Beyond level 3', /End the journey/);
+    const questRow = choiceRow(page, 'Quest');
+    const finalLevel = choiceRow(page, 'Beyond level 3');
+    await page.getByRole('button', { name: 'Collapse Beyond level 2', exact: true }).click();
+    await page.getByRole('button', { name: 'Collapse Quest', exact: true }).click();
+    assert.equal(await choiceRow(page, 'Beyond level 1').isVisible(), false);
+    await questRow.press('ArrowRight');
+    assert.equal(await choiceRow(page, 'Beyond level 1').isVisible(), true);
+    assert.equal(await finalLevel.isVisible(), false);
+    await page.getByRole('button', { name: 'Expand Beyond level 2', exact: true }).click();
+    assert.match(await finalLevel.innerText(), /End the journey/);
+
     await choose(page, 'Quest', /Reach the gate/);
     await page.reload();
     await page.getByText('Level 1 · Home island').waitFor();

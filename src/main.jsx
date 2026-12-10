@@ -35,7 +35,7 @@ function readProject() {
   }
 }
 
-const outlineRows = () => [...document.querySelectorAll('#decisions .outline-row')];
+const outlineRows = () => [...document.querySelectorAll('#decisions .outline-row')].filter(row => !row.closest('[hidden]'));
 
 function inAspect(item, aspect, questions) {
   return matchesAspect(item, aspect) ||
@@ -334,7 +334,11 @@ function App() {
       if (zoomedQuestion && zoom !== next.id && !ancestorsOf(next, questions).includes(zoomedQuestion)) {
         setZoom(gameplay.id);
       }
-      setFolded(previous => ({ ...previous, [gameplay.id]: false }));
+      setFolded(previous => {
+        const unfolded = { ...previous, [gameplay.id]: false };
+        for (const parent of ancestorsOf(next, questions)) unfolded[parent.id] = false;
+        return unfolded;
+      });
       inspect(next);
     } else {
       setStatus('No open questions in this view.');
@@ -372,7 +376,16 @@ function App() {
     return false;
   }
 
-  function handleQuestionKey(event, item, open) {
+  function foldBranch(id, collapse) {
+    setFolded(previous => ({ ...previous, [id]: collapse }));
+    if (collapse && expanded === id) setExpanded(null);
+    if (collapse && focused === id) {
+      setTool(null);
+      setEditing(false);
+    }
+  }
+
+  function handleQuestionKey(event, item, open, hasChildren) {
     if (handleZoomKey(event, item.id)) return;
     if (event.altKey || event.shiftKey) return;
     const command = event.ctrlKey || event.metaKey;
@@ -381,6 +394,10 @@ function App() {
     const collapse = command ? event.key === 'ArrowUp' : event.key === 'ArrowLeft';
     if (toggle || expand || collapse) {
       event.preventDefault();
+      if (hasChildren && (toggle || collapse || (expand && folded[item.id]))) {
+        foldBranch(item.id, toggle ? !folded[item.id] : collapse);
+        return;
+      }
       const hasCard = item.id === focused && tool;
       if (toggle ? open || hasCard : collapse) {
         if (open) setExpanded(null);
@@ -435,13 +452,21 @@ function App() {
       <div className="decision-row">
         {zoom !== item.id && <button className={chosen ? 'zoom-bullet chosen-bullet' : 'zoom-bullet'}
           aria-label={`Zoom into ${item.title}`} onClick={() => changeZoom(item.id)}>{chosen && <Check />}</button>}
-        <button id={questionId} className="question outline-row" aria-expanded={open} aria-controls={open ? optionsId : undefined}
-          aria-describedby="outline-keys" aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Home End Control+Space"
-          onKeyDown={event => handleQuestionKey(event, item, open)}
-          onClick={() => open ? setExpanded(null) : inspect(item)}>
-          <Arrow className="caret" />
-          <span><strong>{item.title}</strong>{answer && <span className="answer"> · {answer.name}{isDraft && ' (trial)'}</span>}</span>
-        </button>
+        <div className="question-label">
+          {followUps.length > 0 && <button type="button" className="branch-toggle"
+            aria-label={`${folded[item.id] ? 'Expand' : 'Collapse'} ${item.title}`}
+            aria-expanded={!folded[item.id]} aria-controls={`${item.id}-children`}
+            onClick={() => foldBranch(item.id, !folded[item.id])}>
+            {folded[item.id] ? <ChevronRight /> : <ChevronDown />}
+          </button>}
+          <button id={questionId} className="question outline-row" aria-expanded={open} aria-controls={open ? optionsId : undefined}
+            aria-describedby="outline-keys" aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Home End Control+Space"
+            onKeyDown={event => handleQuestionKey(event, item, open, followUps.length > 0)}
+            onClick={() => open ? setExpanded(null) : inspect(item)}>
+            {!followUps.length && <Arrow className="caret" />}
+            <span><strong>{item.title}</strong>{answer && <span className="answer"> · {answer.name}{isDraft && ' (trial)'}</span>}</span>
+          </button>
+        </div>
         <div className="decision-tools" role="group" aria-label={`${item.title} tools`}>
           {tools.map(({ label, icon: Icon }) => <button key={label}
             ref={active === label ? activeTool : null}
@@ -491,7 +516,7 @@ function App() {
         </>}
         {status && <p className="status" role="status">{status}</p>}
       </section>}
-      {followUps.length > 0 && <ul className="decision-branch follow-ups" aria-label={`${item.title} follow-ups`} role="list">
+      {followUps.length > 0 && <ul hidden={!!folded[item.id]} id={`${item.id}-children`} className="decision-branch follow-ups" aria-label={`${item.title} follow-ups`} role="list">
         {followUps.map(renderQuestion)}
       </ul>}
     </li>;

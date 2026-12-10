@@ -229,3 +229,9 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--s
 .tile-map .landmark { background: #879875; color: white; }
 .tile-map .stream { background: #829da8; }
 .gate-map small { color: var(--muted); }
+
+.question-label { display: flex; min-width: 0; align-items: center; }
+.branch-toggle { display: grid; place-items: center; width: 28px; min-height: 44px; flex-shrink: 0; padding: 0; color: var(--muted); background: transparent; border: 0; border-radius: 8px; }
+.branch-toggle:hover { background: var(--selected); }
+.branch-toggle svg { width: .8em; }
+.branch-toggle + .question { padding-inline-start: 0; }
