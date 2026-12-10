@@ -6,7 +6,7 @@ import {
   BookOpen, Check, ChevronDown, ChevronRight, FlaskConical, Hammer,
   Minus, Plus, Scale, Sparkles, Undo2, Workflow, X,
 } from 'lucide-react';
-import { aspects, buildQuestions, demoMechanic, gameType, matchesAspect, notebookText, resolveBuild, startingPoints } from './decisions';
+import { aspects, buildQuestions, demoMechanic, matchesAspect, notebookText, resolveBuild, startingPoints } from './decisions';
 import cover from './little-worlds.jpg';
 
 const Game = lazy(() => import('./game'));
@@ -139,8 +139,7 @@ function App() {
   const questions = buildQuestions(previewChoices, additions);
   const visibleQuestions = questions.filter(item => inAspect(item, aspect, questions));
   const visibleStartingPoints = startingPoints.filter(item => matchesAspect(item, aspect));
-  const trialOptions = questions.filter(item => Object.hasOwn(drafts, item.id))
-    .map(item => item.options[drafts[item.id]].name);
+  const hasActiveDrafts = questions.some(item => Object.hasOwn(drafts, item.id));
   const recipeKey = JSON.stringify(resolveBuild(questions, previewChoices));
   const recipes = useMemo(() => JSON.parse(recipeKey), [recipeKey]);
   const question = questions.find(({ id }) => id === focused);
@@ -519,12 +518,9 @@ function App() {
           event.preventDefault();
           returnToOutline();
         }}>
-        <button className="quiet back-to-outline" onClick={returnToOutline}><ChevronRight /> Back to decisions</button>
         <h2 id="preview-title">Live preview</h2>
-        <p className="prompt">{questions.filter(item => !item.parent || item.parent === gameType.id || previewChoices[item.id] !== undefined)
-          .map(item => item.options[previewChoices[item.id] ?? 0]?.name).filter(Boolean).join(' · ')}</p>
-        {trialOptions.length > 0 && <div className="preview-trial">
-          <span role="status">Trying {listFormat.format(trialOptions)}</span>
+        {hasActiveDrafts && <div className="preview-trial">
+          <span role="status">Previewing drafts</span>
           <button className="quiet" onClick={() => {
             useChosenDecisions();
             preview.current?.focus({ preventScroll: true });

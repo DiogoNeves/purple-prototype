@@ -121,14 +121,12 @@ h1, h2 { margin: 0; font: 600 2.35rem/1 "Crimson Pro", Georgia, serif; letter-sp
 }
 .panel-heading { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .preview { position: sticky; top: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; }
-.preview-trial { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; margin: -6px 0 8px; font-size: .88rem; }
-.preview-trial [role=status] { color: var(--muted); overflow-wrap: anywhere; }
+.preview h2 { margin-bottom: 12px; }
+.preview-trial { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; margin-bottom: 8px; font-size: .88rem; }
+.preview-trial [role=status] { color: var(--muted); }
 .preview-trial .quiet { color: var(--purple); min-height: 44px; }
 .preview-link { display: none; }
-.back-to-outline, .game-keyboard { font-size: .84rem; color: var(--muted); }
-.back-to-outline { min-height: 44px; margin-bottom: 4px; }
-.back-to-outline svg { rotate: 180deg; }
-.game-keyboard { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; margin-top: 5px; }
+.game-keyboard { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; margin-top: 5px; font-size: .84rem; color: var(--muted); }
 .game-keyboard .quiet { min-height: 44px; }
 .game-keyboard [role=status] { color: var(--purple); margin: 0; }
 .game-surface.keyboard-active { outline: 2px solid var(--purple); outline-offset: 3px; }
@@ -190,9 +188,7 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--s
   .decision-card { margin-left: 0; }
   .preview { position: static; scroll-margin-top: 10px; }
   .preview-link { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; color: var(--purple); font-size: .92rem; }
-  .preview .preview-link { margin-bottom: 5px; }
   .preview-link svg { width: 1em; }
-  .preview .preview-link svg { rotate: -90deg; }
   .nested { padding-top: .35em; padding-bottom: .45em; }
   .option { min-height: 44px; }
   .actions { grid-template-columns: 1fr 1fr; gap: 7px; }

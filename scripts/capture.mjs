@@ -42,7 +42,9 @@ try {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await open(page);
-    assert.match(await page.locator('.preview .prompt').innerText(), /Side-view platformer/);
+    const preview = page.getByRole('region', { name: 'Live preview' });
+    assert.equal(await preview.getByRole('button', { name: 'Back to decisions' }).count(), 0);
+    assert.doesNotMatch(await preview.innerText(), /Side-view platformer|Run and jump/);
     assert.equal(await page.locator('.decision-card').count(), 0);
     await page.screenshot({ path: `${output}/decisions.png` });
 
@@ -57,7 +59,7 @@ try {
     assert.equal(await focusIsOn(dash), true);
     await page.keyboard.press('Enter');
     assert.equal(await dash.getAttribute('aria-pressed'), 'true');
-    await page.getByText('Trying Run, jump and dash', { exact: true }).waitFor();
+    await preview.getByText('Previewing drafts', { exact: true }).waitFor();
     await page.getByRole('button', { name: 'Dash', exact: true }).waitFor();
 
     await page.getByRole('button', { name: 'Play with keyboard' }).press('Enter');
@@ -103,7 +105,7 @@ try {
     await toolButton(page, 'Game type', 'Trade-offs').click();
     await compare(page).getByRole('button', { name: /Isometric adventure/ }).click();
     await page.getByRole('button', { name: 'Up', exact: true }).waitFor();
-    await page.getByText('Trying Isometric adventure', { exact: true }).waitFor();
+    assert.match(await gameType.innerText(), /Isometric adventure \(trial\)/);
     assert.equal(await mechanic.count(), 0);
     const gameFollowUps = page.getByRole('list', { name: 'Game type follow-ups' });
     assert.equal(await choiceRow(gameFollowUps, 'Island layout').count(), 1);
@@ -121,7 +123,8 @@ try {
     await choiceRow(page, 'Movement').press('ArrowRight');
     await page.getByRole('group', { name: 'Decision options' }).getByRole('button', { name: 'Walk and sprint' }).press('Enter');
     await page.getByRole('button', { name: 'Sprint', exact: true }).waitFor();
-    await page.getByText('Trying Isometric adventure and Walk and sprint', { exact: true }).waitFor();
+    const movement = choiceRow(page, 'Movement');
+    assert.match(await movement.innerText(), /Walk and sprint \(trial\)/);
     const bridge = choiceRow(page, 'Bridge width');
     assert.equal(await bridge.count(), 0);
     await toolButton(page, 'Island layout', 'Trade-offs').click();
@@ -131,26 +134,28 @@ try {
     await toolButton(page, 'Bridge width', 'Trade-offs').click();
     await compare(page).getByRole('button', { name: /Narrow bridge/ }).click();
     await page.getByText('Also chooses Isometric adventure and River crossing.').waitFor();
-    await page.getByText('Trying Isometric adventure, Walk and sprint, River crossing and Narrow bridge', { exact: true }).waitFor();
+    assert.match(await bridge.innerText(), /Narrow bridge \(trial\)/);
+    assert.doesNotMatch(await preview.innerText(), /Isometric adventure|Walk and sprint|River crossing|Narrow bridge/);
     await page.getByRole('button', { name: 'Close details' }).click();
     await page.getByRole('navigation', { name: 'Outline breadcrumbs' }).getByRole('button', { name: 'Little Worlds' }).click();
     await page.screenshot({ path: `${output}/compound-trial.png` });
     const trialCanvas = await page.locator('canvas').elementHandle();
     await choose(page, 'Bridge width', /Narrow bridge/);
-    await page.getByText('Trying Walk and sprint', { exact: true }).waitFor();
+    assert.match(await movement.innerText(), /Walk and sprint \(trial\)/);
+    await preview.getByText('Previewing drafts', { exact: true }).waitFor();
     assert.equal(await page.locator('canvas').evaluate((canvas, original) => canvas === original, trialCanvas), true);
     assert.doesNotMatch(await gameType.innerText(), /trial/);
     await choose(page, 'Movement', /Walk and sprint/);
+    assert.equal(await preview.getByText('Previewing drafts', { exact: true }).count(), 0);
     await choose(page, 'Island layout', /Woodland clearing/);
     assert.equal(await bridge.count(), 0);
-    assert.doesNotMatch(await page.locator('.preview .prompt').innerText(), /Narrow bridge/);
     await choose(page, 'Island layout', /River crossing/);
     assert.match(await bridge.innerText(), /Narrow bridge/);
     await choose(page, 'Quest', /Find the three gems/);
     await page.getByRole('heading', { name: 'Live preview' }).waitFor();
     await page.getByRole('button', { name: 'Sprint', exact: true }).waitFor();
     await page.locator('canvas').waitFor({ state: 'visible' });
-    assert.match(await page.locator('.preview .prompt').innerText(), /River crossing · Narrow bridge · Find the three gems/);
+    await preview.getByText(/Find three gems to open the gate/).waitFor();
     await page.getByRole('button', { name: 'Play with keyboard' }).press('Enter');
     await page.keyboard.down('ArrowRight');
     await page.keyboard.down('ArrowDown');
@@ -206,7 +211,7 @@ try {
     assert.equal(await page.locator('canvas').evaluate((canvas, original) => canvas === original, canvasBeforeSwitch), true);
     await page.getByText('You reached the gate!', { exact: true }).waitFor();
     await choose(page, 'Trail visibility', /Explore freely/);
-    assert.match(await page.locator('.preview .prompt').innerText(), /Explore freely/);
+    assert.match(await choiceRow(page, 'Trail visibility').innerText(), /Explore freely/);
     await page.getByRole('button', { name: 'Zoom into Trail visibility' }).click();
     await page.getByRole('heading', { name: 'Trail visibility', exact: true }).waitFor();
     await aspect('Design').press('ArrowRight');
@@ -223,7 +228,6 @@ try {
     await page.screenshot({ path: `${output}/design.png` });
     await switchAspect('All');
     assert.match(await choiceRow(page, 'Tree collision').innerText(), /Trunk only/);
-    assert.match(await page.locator('.preview .prompt').innerText(), /Explore freely · Trunk only/);
     await page.getByRole('navigation', { name: 'Outline breadcrumbs' }).getByRole('button', { name: 'Little Worlds' }).click();
 
     await choose(page, 'Game type', /Side-view platformer/);
@@ -270,7 +274,9 @@ try {
     assert.notDeepEqual(await mobileCanvas.screenshot(), beforeTouch);
     assert.equal(await noOverflow(), true);
     await mobile.screenshot({ path: `${output}/phone.png`, fullPage: true });
-    await mobile.getByRole('button', { name: 'Back to decisions' }).tap();
+    assert.equal(await mobile.getByRole('button', { name: 'Back to decisions' }).count(), 0);
+    await mobile.getByRole('button', { name: 'Play with keyboard' }).press('Enter');
+    await mobile.keyboard.press('Escape');
     assert.equal(await focusIsOn(choiceRow(mobile, 'Game type')), true);
     await mobile.setViewportSize({ width: 320, height: 640 });
     await mobile.getByText('All', { exact: true }).tap();

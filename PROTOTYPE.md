@@ -28,4 +28,4 @@ Use **All**, **Design**, or **Implementation** to change which questions the out
 - Press **→** again on an expanded question to enter its options. **↑/↓** move through options, **Enter** selects a draft, and **←** returns to the question.
 - Open a tool with **Enter** to move into its card. **Esc** dismisses the card and returns focus to the tool. It also closes expanded options when focus is inside them.
 - **⌘/Alt+.** zooms into the current outline row and **⌘/Alt+,** returns to its parent.
-- Use **Play with keyboard** or focus the game surface to play. The preview shows when the game owns the keyboard. **Esc** returns focus to your decision row. On phones, use the touch controls and **Back to decisions**.
+- Use **Play with keyboard** or focus the game surface to play. The preview shows when the game owns the keyboard. **Esc** returns focus to your decision row. On phones, use the touch controls.
