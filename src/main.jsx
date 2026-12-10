@@ -10,7 +10,8 @@ import { aspects, buildQuestions, demoMechanic, gameType, matchesAspect, noteboo
 import cover from './little-worlds.jpg';
 
 const Game = lazy(() => import('./game'));
-const sections = [{ id: 'direction', title: 'Direction' }, { id: 'gameplay', title: 'Gameplay' }];
+const gameplay = { id: 'gameplay', title: 'Gameplay' };
+const sections = [{ id: 'direction', title: 'Direction' }, gameplay];
 const storageKey = 'purple-little-worlds-v1';
 const tools = [
   { label: 'Trade-offs', icon: Scale },
@@ -27,19 +28,15 @@ function readProject() {
 }
 
 const outlineRows = () => [...document.querySelectorAll('#decisions .outline-row')];
-const sectionFor = item => item.id === gameType.id ? sections[0] : sections[1];
 
 function inAspect(item, aspect, questions) {
   return matchesAspect(item, aspect) ||
-    questions.some(child => child.parent === item.id && matchesAspect(child, aspect));
+    questions.some(child => child.parent === item.id && inAspect(child, aspect, questions));
 }
 
-function projectQuestions(choices, additions) {
-  const types = [...gameType.options, ...(additions[gameType.id] ?? [])];
-  const mode = types[choices[gameType.id]]?.recipe ?? choices[gameType.id];
-  return buildQuestions(mode === 1).map(question => ({
-    ...question, options: [...question.options, ...(additions[question.id] ?? [])],
-  }));
+function ancestorsOf(item, questions) {
+  const parent = questions.find(question => question.id === item?.parent);
+  return parent ? [...ancestorsOf(parent, questions), parent] : [];
 }
 
 function moveOutlineFocus(event, buttons) {
@@ -137,11 +134,11 @@ function App() {
   const lastOutlineControl = useRef(null);
   const activeTool = useRef(null);
   const pendingFocus = useRef(null);
-  const questions = projectQuestions(choices, additions);
+  const questions = buildQuestions(choices, additions);
   const visibleQuestions = questions.filter(item => inAspect(item, aspect, questions));
   const visibleStartingPoints = startingPoints.filter(item => matchesAspect(item, aspect));
   const previewChoices = trial ? { ...choices, [trial]: drafts[trial] } : choices;
-  const previewQuestions = projectQuestions(previewChoices, additions);
+  const previewQuestions = buildQuestions(previewChoices, additions);
   const trialOption = previewQuestions.find(item => item.id === trial)?.options[drafts[trial]];
   const recipeKey = JSON.stringify(resolveBuild(previewQuestions, previewChoices));
   const recipes = useMemo(() => JSON.parse(recipeKey), [recipeKey]);
@@ -149,9 +146,9 @@ function App() {
   const ready = questions.filter(item => choices[item.id] !== undefined).length;
   const zoomedQuestion = questions.find(item => item.id === zoom);
   const zoomedSection = sections.find(item => item.id === zoom);
-  const parentSection = zoomedQuestion ? sectionFor(zoomedQuestion) : null;
-  const parentQuestion = questions.find(item => item.id === zoomedQuestion?.parent);
-  const currentSection = zoomedSection ?? parentSection;
+  const currentSection = zoomedQuestion ? gameplay : zoomedSection;
+  const ancestors = ancestorsOf(zoomedQuestion, questions);
+  const breadcrumbs = zoomedQuestion ? [gameplay, ...ancestors] : [];
 
   useLayoutEffect(() => {
     if (!pendingFocus.current) return;
@@ -209,9 +206,14 @@ function App() {
   }
 
   function setChoice(item, selected) {
-    setChoices(previous => ({ ...previous, [item.id]: selected }));
+    const nextChoices = { ...choices, [item.id]: selected };
+    const unlocked = buildQuestions(nextChoices, additions)
+      .filter(next => next.parent === item.id && !questions.some(current => current.id === next.id))
+      .map(next => next.title);
+    const followUps = unlocked.length ? ` Follow-up questions: ${new Intl.ListFormat('en-GB').format(unlocked)}.` : '';
+    setChoices(nextChoices);
     setTrial(null);
-    setStatus(`Chosen: ${item.options[selected].name}.`);
+    setStatus(`Chosen: ${item.options[selected].name}.${followUps}`);
   }
 
   function restartPreview() {
@@ -237,9 +239,11 @@ function App() {
     const next = ordered.find(item => matchesAspect(item, aspect) && choices[item.id] === undefined);
     if (next) {
       pendingFocus.current = `${next.id}-question`;
-      const section = sectionFor(next).id;
-      if (zoom && zoom !== section && zoom !== next.id && zoom !== next.parent) setZoom(section);
-      setFolded(previous => ({ ...previous, [section]: false }));
+      if (zoom === 'direction') setZoom(gameplay.id);
+      if (zoomedQuestion && zoom !== next.id && !ancestorsOf(next, questions).includes(zoomedQuestion)) {
+        setZoom(gameplay.id);
+      }
+      setFolded(previous => ({ ...previous, [gameplay.id]: false }));
       inspect(next);
     } else {
       setStatus('No open questions in this view.');
@@ -254,7 +258,8 @@ function App() {
       setEditing(false);
     }
     if (zoomedQuestion && !inAspect(zoomedQuestion, next, questions)) {
-      setZoom(parentQuestion && inAspect(parentQuestion, next, questions) ? parentQuestion.id : parentSection.id);
+      const parent = ancestors.findLast(item => inAspect(item, next, questions));
+      setZoom(parent?.id ?? gameplay.id);
     }
   }
 
@@ -411,7 +416,7 @@ function App() {
           if (!zoom || event.defaultPrevented || event.ctrlKey || event.shiftKey) return;
           if ((event.altKey || event.metaKey) && event.code === 'Comma') {
             event.preventDefault();
-            changeZoom(parentQuestion?.id ?? parentSection?.id ?? null, `${zoom}-${zoomedQuestion ? 'question' : 'section'}`);
+            changeZoom(breadcrumbs.at(-1)?.id ?? null, `${zoom}-${zoomedQuestion ? 'question' : 'section'}`);
           }
         }}
         onFocusCapture={event => {
@@ -419,8 +424,12 @@ function App() {
         }}>
         {zoom && <nav className="outline-path" aria-label="Outline breadcrumbs">
           <button className="quiet" onClick={() => changeZoom(null, `${currentSection.id}-section`)}>Little Worlds</button>
-          {zoomedQuestion && <><ChevronRight /><button className="quiet" onClick={() => changeZoom(parentSection.id, `${zoom}-question`)}>{parentSection.title}</button></>}
-          {parentQuestion && <><ChevronRight /><button className="quiet" onClick={() => changeZoom(parentQuestion.id, `${zoom}-question`)}>{parentQuestion.title}</button></>}
+          {breadcrumbs.map((item, index) => <span key={item.id} className="outline-crumb">
+            <ChevronRight /><button className="quiet" onClick={() => {
+              const child = breadcrumbs[index + 1] ?? zoomedQuestion;
+              changeZoom(item.id, `${child.id}-question`);
+            }}>{item.title}</button>
+          </span>)}
         </nav>}
         <div className={zoom ? 'project zoomed-project' : 'project'}>
           {!zoom && <img src={cover} alt="" width="136" height="132" />}
@@ -463,7 +472,7 @@ function App() {
                   <li className="fixed" key={question}><span className="rail-dot" /><span className="done"><Check /></span><span>{question}: <strong>{answer}</strong></span></li>,
                 )}
                 {visibleQuestions.filter(item => zoomedQuestion ? item.id === zoomedQuestion.id :
-                  !item.parent && sectionFor(item) === section).map(renderQuestion)}
+                  !item.parent && section === gameplay).map(renderQuestion)}
               </ul>}
             </li>;
           })}
@@ -480,7 +489,7 @@ function App() {
         }}>
         <button className="quiet back-to-outline" onClick={returnToOutline}><ChevronRight /> Back to decisions</button>
         <h2 id="preview-title">Live preview</h2>
-        <p className="prompt">{previewQuestions.filter(item => !item.parent || previewChoices[item.id] !== undefined)
+        <p className="prompt">{previewQuestions.filter(item => !item.parent || item.parent === gameType.id || previewChoices[item.id] !== undefined)
           .map(item => item.options[previewChoices[item.id] ?? 0]?.name).filter(Boolean).join(' · ')}</p>
         {trialOption && <div className="preview-trial">
           <span role="status">Trying {trialOption.name}</span>

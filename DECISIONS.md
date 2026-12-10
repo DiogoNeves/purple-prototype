@@ -83,3 +83,13 @@ On the keyboard, arrow keys navigate questions and options, and Tab reaches the 
 **Decision** — Derive the preview from the chosen decisions and overlay the most recently selected draft as a temporary trial. Show which draft is under trial and let the user return to the chosen decisions. Restore the latest choices on reload. Compile now restarts the chosen build.
 
 **Consequences** — A change that affects the game starts a new run. Saving the draft already running preserves that run. Aspect changes also preserve the run. On phones, choosing an option leaves focus in the outline.
+
+## 0009 — Open follow-up questions when an option is chosen
+
+**Accepted · 2026-12-10**
+
+**Context** — Changing the type of game changes what the player needs to decide. The relationship should be visible in the outline and work beyond the first decision.
+
+**Decision** — Nest follow-ups under the decisions they depend on. Choosing a game type opens its gameplay questions. Choosing River crossing opens Bridge width. Drafts still update the live preview immediately. The outline changes when the option is chosen.
+
+**Consequences** — The Notebook and chosen build use only the active branch. Choices and custom options are kept when a branch closes and restored when it reopens. Custom options open the same follow-ups as their playable preset.

@@ -24,6 +24,7 @@ export function matchesAspect(item, aspect) {
 export const questions = [
   {
     id: 'mechanic',
+    parent: 'game-type', requires: 0,
     title: 'Core mechanic',
     prompt: 'How should the player interact with the world?',
     stage: 'Shape',
@@ -52,6 +53,7 @@ export const questions = [
   },
   {
     id: 'level',
+    parent: 'game-type', requires: 0,
     title: 'Level design',
     prompt: 'What shape should the first level take?',
     stage: 'Build',
@@ -72,6 +74,7 @@ export const questions = [
   },
   {
     id: 'progression',
+    parent: 'game-type', requires: 0,
     title: 'Progression',
     prompt: 'What should mark the end of a run?',
     stage: 'Detail',
@@ -94,14 +97,14 @@ export const gameType = {
 
 const adventureQuestions = [
   {
-    id: 'adventure-movement', title: 'Movement', stage: 'Shape', aspect: 'design', prompt: 'How should the explorer get around?',
+    id: 'adventure-movement', parent: 'game-type', requires: 1, title: 'Movement', stage: 'Shape', aspect: 'design', prompt: 'How should the explorer get around?',
     options: [
       { name: 'Walk', summary: 'Explore the island at a steady pace.', gains: 'Easy to steer around trees.', costs: 'Long routes take more time.', undo: 'Low — adjust the walking speed.' },
       { name: 'Walk and sprint', summary: 'Hold Shift or use Sprint to move faster.', gains: 'Get across the island faster.', costs: 'Tighter turns take more care.', undo: 'Low — walking remains available.' },
     ],
   },
   {
-    id: 'adventure-map', title: 'Island layout', stage: 'Build', aspect: 'design', prompt: 'Where should the route take the explorer?',
+    id: 'adventure-map', parent: 'game-type', requires: 1, title: 'Island layout', stage: 'Build', aspect: 'design', prompt: 'Where should the route take the explorer?',
     options: [
       { name: 'Woodland clearing', summary: 'Find the gate past a cluster of trees.', gains: 'Landmarks make the island easy to learn.', costs: 'One small area to explore.', undo: 'Low — terrain is independent of movement.' },
       { name: 'River crossing', summary: 'Find the bridge and cross to the far bank.', gains: 'The bridge gives the journey a landmark.', costs: 'One narrow crossing channels the route.', undo: 'Low — swap the terrain preset.' },
@@ -124,7 +127,15 @@ const adventureQuestions = [
     ],
   },
   {
-    id: 'adventure-goal', title: 'Quest', stage: 'Detail', aspect: 'design', prompt: 'What should the explorer do before leaving?',
+    id: 'adventure-bridge', parent: 'adventure-map', requires: 1, title: 'Bridge width', stage: 'Build', aspect: 'design',
+    prompt: 'How much room should the explorer have on the bridge?',
+    options: [
+      { name: 'Wide bridge', summary: 'Two tiles give the explorer room to cross.', gains: 'Easier to line up the crossing.', costs: 'Less challenge at the river.', undo: 'Low — remove one row of planks.' },
+      { name: 'Narrow bridge', summary: 'A single row of planks crosses the river.', gains: 'Makes finding and lining up the crossing matter.', costs: 'Less forgiving with touch controls.', undo: 'Low — restore the second row.' },
+    ],
+  },
+  {
+    id: 'adventure-goal', parent: 'game-type', requires: 1, title: 'Quest', stage: 'Detail', aspect: 'design', prompt: 'What should the explorer do before leaving?',
     options: [
       { name: 'Reach the gate', summary: 'Follow the trail to the gate.', gains: 'Start playing with a single clear goal.', costs: 'Little reason to leave the main route.', undo: 'Low — an objective can be added later.' },
       { name: 'Find the three gems', summary: 'Collect every gem to unlock the gate.', gains: 'Rewards exploring different corners.', costs: 'The player needs to track what is left.', undo: 'Low — remove the collection requirement.' },
@@ -132,15 +143,27 @@ const adventureQuestions = [
   },
 ];
 
-export function buildQuestions(adventure) {
-  return [gameType, ...(adventure ? adventureQuestions : questions)];
+function recipeFor(question, choices) {
+  const index = choices[question.id] ?? 0;
+  return question.options[index]?.recipe ?? index;
+}
+
+export function buildQuestions(choices, additions) {
+  const active = new Map();
+  for (const question of [gameType, ...questions, ...adventureQuestions]) {
+    if (question.parent) {
+      const parent = active.get(question.parent);
+      if (!parent || (question.requires !== undefined && recipeFor(parent, choices) !== question.requires)) continue;
+    }
+    active.set(question.id, {
+      ...question, options: [...question.options, ...(additions[question.id] ?? [])],
+    });
+  }
+  return [...active.values()];
 }
 
 export function resolveBuild(questions, choices) {
-  return Object.fromEntries(questions.map(question => {
-    const index = choices[question.id] ?? 0;
-    return [question.id, question.options[index]?.recipe ?? index];
-  }));
+  return Object.fromEntries(questions.map(question => [question.id, recipeFor(question, choices)]));
 }
 
 export function notebookText(questions, choices) {

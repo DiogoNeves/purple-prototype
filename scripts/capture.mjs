@@ -48,8 +48,6 @@ try {
 
     const gameType = choiceRow(page, 'Game type');
     await gameType.press('ArrowDown');
-    assert.equal(await focusIsOn(page.getByRole('button', { name: 'Gameplay', exact: true })), true);
-    await page.keyboard.press('ArrowDown');
     const mechanic = choiceRow(page, 'Core mechanic');
     assert.equal(await focusIsOn(mechanic), true);
     await page.keyboard.press('Control+Space');
@@ -79,11 +77,11 @@ try {
 
     await page.getByRole('button', { name: 'Zoom into Gameplay' }).click();
     await page.getByRole('heading', { name: 'Gameplay', exact: true }).waitFor();
-    assert.equal(await gameType.count(), 0);
+    assert.equal(await gameType.count(), 1);
     await mechanic.press('Alt+Period');
     await page.getByRole('heading', { name: 'Core mechanic', exact: true }).waitFor();
     await page.keyboard.press('Alt+Comma');
-    await page.getByRole('heading', { name: 'Gameplay', exact: true }).waitFor();
+    await page.getByRole('heading', { name: 'Game type', exact: true }).waitFor();
     assert.equal(await focusIsOn(mechanic), true);
     await page.getByRole('navigation', { name: 'Outline breadcrumbs' }).getByRole('button', { name: 'Little Worlds' }).click();
     await gameType.waitFor();
@@ -107,18 +105,32 @@ try {
     await page.getByRole('button', { name: 'Up', exact: true }).waitFor();
     await page.getByText('Trying Isometric adventure', { exact: true }).waitFor();
     assert.equal(await mechanic.count(), 1);
+    assert.equal(await choiceRow(page, 'Island layout').count(), 0);
     await page.getByRole('button', { name: 'Choose option', exact: true }).click();
+    await page.getByRole('status').filter({ hasText: 'Follow-up questions: Movement, Island layout and Quest.' }).waitFor();
     await page.getByRole('button', { name: 'Close details' }).click();
     assert.equal(await mechanic.count(), 0);
+    const gameFollowUps = page.getByRole('list', { name: 'Game type follow-ups' });
+    assert.equal(await choiceRow(gameFollowUps, 'Island layout').count(), 1);
     await page.getByRole('button', { name: 'Next question' }).press('Enter');
     assert.equal(await focusIsOn(choiceRow(page, 'Movement')), true);
     await choose(page, 'Movement', /Walk and sprint/);
+    const bridge = choiceRow(page, 'Bridge width');
+    assert.equal(await bridge.count(), 0);
     await choose(page, 'Island layout', /River crossing/);
+    const mapFollowUps = page.getByRole('list', { name: 'Island layout follow-ups' });
+    assert.equal(await choiceRow(mapFollowUps, 'Bridge width').count(), 1);
+    await choose(page, 'Bridge width', /Narrow bridge/);
+    await choose(page, 'Island layout', /Woodland clearing/);
+    assert.equal(await bridge.count(), 0);
+    assert.doesNotMatch(await page.locator('.preview .prompt').innerText(), /Narrow bridge/);
+    await choose(page, 'Island layout', /River crossing/);
+    assert.match(await bridge.innerText(), /Narrow bridge/);
     await choose(page, 'Quest', /Find the three gems/);
     await page.getByRole('heading', { name: 'Live preview' }).waitFor();
     await page.getByRole('button', { name: 'Sprint', exact: true }).waitFor();
     await page.locator('canvas').waitFor({ state: 'visible' });
-    assert.match(await page.locator('.preview .prompt').innerText(), /River crossing · Find the three gems/);
+    assert.match(await page.locator('.preview .prompt').innerText(), /River crossing · Narrow bridge · Find the three gems/);
     await page.getByRole('button', { name: 'Play with keyboard' }).press('Enter');
     await page.keyboard.down('ArrowRight');
     await page.keyboard.down('ArrowDown');
@@ -131,6 +143,7 @@ try {
     await page.getByRole('button', { name: 'Notebook', exact: true }).press('Enter');
     const dialog = page.getByRole('dialog');
     await dialog.getByText(/Chosen option: Find the three gems/).waitFor();
+    await dialog.getByText(/Chosen option: Narrow bridge/).waitFor();
     const downloadEvent = page.waitForEvent('download');
     await dialog.getByRole('button', { name: 'Download Markdown' }).click();
     const download = await downloadEvent;
@@ -216,6 +229,8 @@ try {
     await mobile.getByRole('button', { name: 'Up', exact: true }).waitFor();
     await mobile.getByRole('button', { name: 'Choose option', exact: true }).tap();
     await mobile.getByRole('button', { name: 'Close details' }).tap();
+    assert.equal(await choiceRow(mobile, 'Tree collision').count(), 1);
+    assert.equal(await choiceRow(mobile, 'Fall recovery').count(), 0);
     const mobileCanvas = mobile.locator('canvas');
     await mobileCanvas.waitFor({ state: 'visible' });
     const up = mobile.getByRole('button', { name: 'Up', exact: true });
@@ -236,6 +251,9 @@ try {
     await mobile.getByRole('button', { name: 'Back to decisions' }).tap();
     assert.equal(await focusIsOn(choiceRow(mobile, 'Game type')), true);
     await mobile.setViewportSize({ width: 320, height: 640 });
+    await mobile.getByText('All', { exact: true }).tap();
+    await choose(mobile, 'Island layout', /River crossing/);
+    assert.equal(await choiceRow(mobile, 'Bridge width').isVisible(), true);
     assert.equal(await noOverflow(), true);
     await phone.close();
   } finally {

@@ -51,6 +51,7 @@ h1, h2 { margin: 0; font: 600 2.35rem/1 "Crimson Pro", Georgia, serif; letter-sp
 .outline-path { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: .9rem; }
 .outline-path .quiet { min-height: 44px; color: var(--purple); }
 .outline-path { flex-wrap: wrap; }
+.outline-crumb { display: flex; align-items: center; gap: 5px; }
 .zoomed-project { margin: 8px 0 22px; }
 .aspect-switch {
   display: flex; flex-wrap: wrap; width: fit-content; min-width: 0; max-width: 100%;

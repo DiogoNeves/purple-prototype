@@ -8,10 +8,10 @@ const clearingTrees = [[1, 1], [1, 2], [2, 1], [2, 4], [5, 6], [6, 7], [7, 7], [
 const riverTrees = [[1, 1], [2, 1], [2, 4], [6, 7], [7, 7], [7, 3]];
 const trail = [[1, 7], [2, 7], [3, 7], [3, 6], [3, 5], [3, 4], [4, 4], [5, 4], [6, 4], [6, 3], [6, 2], [6, 1], [7, 1]];
 const isAt = ([x, z], [column, row]) => x === column && z === row;
-const onBridge = row => row === 4 || row === 5;
 
 export function playAdventure(container, renderer, input, decisions, setMessage) {
   const river = decisions['adventure-map'] === 1;
+  const onBridge = row => row === 4 || (row === 5 && decisions['adventure-bridge'] !== 1);
   const sprint = decisions['adventure-movement'] === 1;
   const collecting = decisions['adventure-goal'] === 1;
   const showTrail = decisions['adventure-trail'] !== 1;
