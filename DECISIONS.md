@@ -111,3 +111,9 @@ On the keyboard, arrow keys navigate questions and options, and Tab reaches the 
 Start with game type and art style unanswered. Trying an answer runs a short, simulated working transition, reveals relevant questions and updates the playable build. Reduced-motion mode skips the wait and animation.
 
 Each adventure gate can end the game or lead to a destination with its own objective and optional hazard. A custom destination carries its author’s name and exit placement into the game. The marked trail follows the authored exit. Decisions persist in the browser. Editing a later level opens it in the preview. Restart takes the player back to the first island.
+
+## 0012 — Compile the active decisions into a playable build
+
+**Accepted · 2026-12-10**
+
+The outline shows the baseline behaviour the renderer already uses, including movement, art and platform layout. Story and progression choices stay open. Compile directs the user to missing answers and preserves their trials. Once all active questions have answers, Compile accepts the active trials and saves the resolved game in browser storage. The compiled game opens at level one and can be replayed independently of later edits.

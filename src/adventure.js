@@ -18,6 +18,7 @@ export function playAdventure(container, renderer, input, decisions, setMessage,
   const sprint = decisions['adventure-movement'] === 1;
   const quest = level === 1 ? decisions['adventure-goal'] : decisions[`quest-${level}`];
   const collecting = quest === 1;
+  const orderedGems = decisions[`gem-order-${level}`] === 1;
   const showTrail = decisions['adventure-trail'] !== 1;
   const trunkOnly = decisions['adventure-collision'] === 1;
   const landscaped = level > 1 || decisions['adventure-map'] !== undefined;
@@ -119,8 +120,14 @@ export function playAdventure(container, renderer, input, decisions, setMessage,
           setMessage('The wisp sent you back to the entrance.');
         }
       }
+      const nextGem = pickups.find(gem => gem.visible);
       for (const pickup of pickups) {
-        if (pickup.visible && Math.hypot(x - pickup.position.x, z - pickup.position.z) < 0.48) {
+        const awake = !orderedGems || pickup === nextGem;
+        if (orderedGems) {
+          pickup.material.color.set(awake ? '#ffdd64' : '#6e7190');
+          pickup.scale.setScalar(awake ? 1.25 + .17 * Math.sin(time / 190) : .8);
+        }
+        if (awake && pickup.visible && Math.hypot(x - pickup.position.x, z - pickup.position.z) < 0.48) {
           pickup.visible = false;
           const count = pickups.filter(gem => !gem.visible).length;
           setMessage(count === pickups.length ? 'All gems found. The gate is open!' : `${count} / ${pickups.length} gems`);
@@ -133,6 +140,7 @@ export function playAdventure(container, renderer, input, decisions, setMessage,
       if (atGate && unlocked) {
         finished = true;
         if (decisions[`exit-${level}`] > 0) advance();
+        else if (decisions[`exit-${level}`] === undefined) setMessage('Gate reached. Decide what lies beyond it.');
         else setMessage(level > 1 ? 'Adventure complete!' : 'You reached the gate!');
       } else if (atGate && !inGate) {
         setMessage('Find the remaining gems to open the gate.');

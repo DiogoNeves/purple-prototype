@@ -235,3 +235,17 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--s
 .branch-toggle:hover { background: var(--selected); }
 .branch-toggle svg { width: .8em; }
 .branch-toggle + .question { padding-inline-start: 0; }
+
+.compiled-game { width: min(52rem, calc(100vw - 24px)); max-height: 92dvh; overflow: auto; }
+.compiled-game header { align-items: center; }
+.compiled-game .game-surface { max-height: 60dvh; }
+
+.examples { margin-top: 12px; color: var(--muted); font-size: .9rem; }
+.examples summary { cursor: pointer; padding-block: 8px; }
+.examples button { margin: 4px 8px 4px 0; }
+
+.build-decisions { margin-top: 16px; }
+.build-decisions summary { cursor: pointer; }
+.build-decisions dl { display: grid; gap: 6px; }
+.build-decisions dl div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.build-decisions dd { margin: 0; color: var(--muted); }

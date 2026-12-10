@@ -101,14 +101,23 @@ export function platformerArt(canvas, layout) {
       }
     }
   }
-  function draw(x,y,move,facing,grounded,time,stars,goalX,goalY) {
+  function draw(x,y,move,facing,grounded,time,stars,goalX,goalY,carryingFlame) {
     ctx.drawImage(background,0,0);
     const rect=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h);};
-    const gx=px(goalX+.38), gy=py(goalY);
-    rect(gx-6,gy-3,12,3,'#665768'); rect(gx-2,gy-16,4,13,'#544352');
-    rect(gx-4,gy-18,8,3,'#ac806c'); rect(gx-3,gy-25,6,7,'#624859');
-    rect(gx-2,gy-24,4,5,'#ffd580'); rect(gx-1,gy-23,2,3,'#fff4bb');
-    rect(gx-5,gy-26,10,2,'#614656'); rect(gx-3,gy-28,6,2,'#98676d'); rect(gx-1,gy-30,2,2,'#604656');
+    if (goalX !== null) {
+      const gx=px(goalX+.38), gy=py(goalY);
+      rect(gx-6,gy-3,12,3,'#665768'); rect(gx-2,gy-16,4,13,'#544352');
+      rect(gx-4,gy-18,8,3,'#ac806c'); rect(gx-3,gy-25,6,7,'#624859');
+      rect(gx-2,gy-24,4,5,'#ffd580'); rect(gx-1,gy-23,2,3,'#fff4bb');
+      rect(gx-5,gy-26,10,2,'#614656'); rect(gx-3,gy-28,6,2,'#98676d'); rect(gx-1,gy-30,2,2,'#604656');
+    }
+    if (carryingFlame) {
+      const campX = px(-4.35), campY = py(layout[0][1]);
+      rect(campX-5,campY-2,10,2,'#604552');
+      rect(campX-3,campY-4,6,2,'#a56655');
+      rect(px(x)+facing*6,py(y)-10,3,3,'#ffc368');
+      rect(px(x)+facing*6+1,py(y)-11,1,3,'#fff1af');
+    }
     for(const star of stars.filter(star=>star.visible)) {
       const sx=px(star.x), sy=py(star.y)+Math.round(Math.sin(time*.004+star.x));
       rect(sx-2,sy-4,5,8,'#a76e53'); rect(sx-4,sy-2,9,4,'#a76e53'); rect(sx-1,sy-4,3,8,'#ffdc79'); rect(sx-3,sy-1,7,2,'#fff4b0');

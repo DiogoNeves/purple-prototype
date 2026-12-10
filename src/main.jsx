@@ -6,7 +6,7 @@ import {
   BookOpen, Check, ChevronDown, ChevronRight, FlaskConical, Hammer,
   Minus, Plus, Scale, Sparkles, Undo2, Workflow, X,
 } from 'lucide-react';
-import { aspects, buildQuestions, demoMechanic, matchesAspect, notebookText, resolveBuild } from './decisions';
+import { aspects, buildProject, demoMechanic, exampleGames, snapshotBuild, matchesAspect, notebookText, resolveBuild } from './decisions';
 import { gate, gateTiles, size, start } from './island';
 import cover from './little-worlds.jpg';
 
@@ -29,6 +29,10 @@ function readProject() {
     if (answers['game-type'] === undefined && ['mechanic', 'level', 'progression', 'fall-recovery'].some(id => id in answers)) answers['game-type'] = 0;
     if (answers.level === undefined && 'fall-recovery' in answers) answers.level = 0;
     if (answers['adventure-map'] === undefined && ['adventure-trail', 'adventure-collision'].some(id => id in answers)) answers['adventure-map'] = 0;
+    if (!saved.version && answers.progression !== undefined && answers['star-power'] === undefined) {
+      const legacy = buildProject({ ...answers, 'game-type': 0 }, saved.additions ?? {});
+      if (resolveBuild(legacy.questions, legacy.choices).progression === 1) answers['star-power'] = 0;
+    }
     return saved;
   } catch {
     return {};
@@ -69,7 +73,7 @@ function OptionList({ question, selected, onSelect, details = false }) {
       <button key={option.name} id={`${question.id}-option-${index}`} type="button" className="option" aria-pressed={index === selected} onClick={() => onSelect(index)}>
         <span className="radio" aria-hidden="true" />
         <span className="option-text"><strong>{option.name}</strong>{details && <small>{option.summary}</small>}</span>
-        {details && index === 0 && <span className="suggested">Suggested</span>}
+        {details && index === question.defaultIndex && <span className="suggested">Default</span>}
       </button>,
     )}
   </div>;
@@ -128,9 +132,9 @@ function AddOptionForm({ item, onAdd, onClose }) {
   </form>;
 }
 
-function Notebook({ questions, choices, onClose }) {
+function Notebook({ questions, choices, answers, onClose }) {
   const dialog = useRef(null);
-  const markdown = notebookText(questions, choices);
+  const markdown = notebookText(questions, choices, answers);
   useEffect(() => { dialog.current.showModal(); }, []);
   function download() {
     const url = URL.createObjectURL(new Blob([markdown], { type: 'text/markdown' }));
@@ -147,6 +151,19 @@ function Notebook({ questions, choices, onClose }) {
   </dialog>;
 }
 
+function CompiledGame({ release, onClose }) {
+  const dialog = useRef(null);
+  useEffect(() => { dialog.current.showModal(); }, []);
+  return <dialog ref={dialog} aria-labelledby="build-title" className="compiled-game" onClose={onClose}>
+    <header><h2 id="build-title">{release.name ?? 'Compiled game'}</h2><button className="quiet" onClick={() => dialog.current.close()}>Return to decisions</button></header>
+    {release.description && <p>{release.description}</p>}
+    <Suspense fallback={<p role="status">Loading game…</p>}><Game decisions={release.recipes} initialLevel={1} /></Suspense>
+    {release.decisions && <details className="build-decisions"><summary>Build decisions</summary>
+      <dl>{release.decisions.map(({ id, title, answer }) => <div key={id}><dt>{title}</dt><dd>{answer}</dd></div>)}</dl>
+    </details>}
+  </dialog>;
+}
+
 function App() {
   const [saved] = useState(readProject);
   const [focused, setFocused] = useState('game-type');
@@ -154,13 +171,15 @@ function App() {
   const [zoom, setZoom] = useState(null);
   const [aspect, setAspect] = useState('all');
   const [folded, setFolded] = useState({});
-  const [choices, setChoices] = useState(saved.choices ?? {});
+  const [answers, setChoices] = useState(saved.choices ?? {});
   const [additions, setAdditions] = useState(saved.additions ?? {});
   const [editing, setEditing] = useState(false);
   const [lastEdit, setLastEdit] = useState('');
   const [pending, setPending] = useState(null);
   const [drafts, setDrafts] = useState({});
   const [tool, setTool] = useState(null);
+  const [release, setRelease] = useState(saved.release ?? null);
+  const [playing, setPlaying] = useState(null);
   const [notebook, setNotebook] = useState(false);
   const [run, setRun] = useState(0);
   const [status, setStatus] = useState('');
@@ -169,22 +188,21 @@ function App() {
   const lastOutlineControl = useRef(null);
   const activeTool = useRef(null);
   const pendingFocus = useRef(null);
-  const chosenQuestions = buildQuestions(choices, additions);
-  const previewChoices = { ...choices, ...drafts };
-  const questions = buildQuestions(previewChoices, additions);
+  const { questions: chosenQuestions, choices } = useMemo(() => buildProject(answers, additions), [answers, additions]);
+  const { questions, choices: previewChoices } = buildProject({ ...answers, ...drafts }, additions);
   const visibleQuestions = questions.filter(item => inAspect(item, aspect, questions));
 
   const hasActiveDrafts = questions.some(item => Object.hasOwn(drafts, item.id));
   const recipeKey = JSON.stringify(resolveBuild(questions, previewChoices));
   const recipes = useMemo(() => JSON.parse(recipeKey), [recipeKey]);
-  const levelEdit = /^(exit|quest|hazard)-(\d+)$/.exec(lastEdit);
+  const levelEdit = /^(exit|quest|hazard|gem-order)-(\d+)$/.exec(lastEdit);
   let previewLevel = 1;
   if (levelEdit && Object.hasOwn(recipes, lastEdit)) {
     previewLevel = Number(levelEdit[2]);
     if (levelEdit[1] === 'exit' && recipes[lastEdit] > 0) previewLevel++;
   }
   const question = questions.find(({ id }) => id === focused);
-  const ready = chosenQuestions.filter(item => choices[item.id] !== undefined).length;
+
   const zoomedQuestion = questions.find(item => item.id === zoom);
   const zoomedSection = sections.find(item => item.id === zoom);
   const currentSection = zoomedSection ?? gameplay;
@@ -206,11 +224,11 @@ function App() {
 
   useEffect(() => {
     try {
-      localStorage.setItem(storageKey, JSON.stringify({ choices, additions }));
+      localStorage.setItem(storageKey, JSON.stringify({ version: 2, choices: answers, additions, release }));
     } catch {
       // The current project can still be played when browser storage is unavailable.
     }
-  }, [choices, additions]);
+  }, [answers, additions, release]);
 
   function addChoice(item, option) {
     pendingFocus.current = `${item.id}-option-${item.options.length}`;
@@ -262,8 +280,9 @@ function App() {
     const timer = setTimeout(() => {
       setDrafts(previous => {
         const next = { ...previous, ...pending };
-        for (const id of Object.keys(pending)) {
-          if (next[id] === choices[id]) delete next[id];
+        const active = buildProject({ ...answers, ...next }, additions);
+        for (const item of active.questions) {
+          if (next[item.id] === (answers[item.id] ?? item.defaultIndex)) delete next[item.id];
         }
         return next;
       });
@@ -271,7 +290,7 @@ function App() {
       setPending(null);
     }, window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 850);
     return () => clearTimeout(timer);
-  }, [pending, choices]);
+  }, [pending, answers, additions]);
 
   function draftedAncestors(item) {
     return ancestorsOf(item, questions).filter(parent => Object.hasOwn(drafts, parent.id));
@@ -325,24 +344,57 @@ function App() {
     (target ?? document.getElementById('decisions')).focus();
   }
 
+  function revealQuestion(next, active = questions) {
+    pendingFocus.current = `${next.id}-question`;
+    if (!inAspect(next, aspect, active)) setAspect('all');
+    if (zoomedQuestion && zoom !== next.id && !ancestorsOf(next, active).some(parent => parent.id === zoom)) setZoom(gameplay.id);
+    setFolded(previous => {
+      const unfolded = { ...previous, [gameplay.id]: false };
+      for (const parent of ancestorsOf(next, active)) unfolded[parent.id] = false;
+      return unfolded;
+    });
+    inspect(next);
+  }
+
   function nextQuestion() {
     const currentIndex = questions.indexOf(question);
     const ordered = [...questions.slice(currentIndex + 1), ...questions.slice(0, currentIndex + 1)];
-    const next = ordered.find(item => matchesAspect(item, aspect) && choices[item.id] === undefined);
-    if (next) {
-      pendingFocus.current = `${next.id}-question`;
-      if (zoomedQuestion && zoom !== next.id && !ancestorsOf(next, questions).includes(zoomedQuestion)) {
-        setZoom(gameplay.id);
-      }
-      setFolded(previous => {
-        const unfolded = { ...previous, [gameplay.id]: false };
-        for (const parent of ancestorsOf(next, questions)) unfolded[parent.id] = false;
-        return unfolded;
-      });
-      inspect(next);
-    } else {
+    const next = ordered.find(item => matchesAspect(item, aspect) && previewChoices[item.id] === undefined);
+    if (next) revealQuestion(next);
+    else {
+      setExpanded(null);
+      setTool(null);
       setStatus('No open questions in this view.');
     }
+  }
+
+  function compile() {
+    const trials = { ...drafts, ...pending };
+    const project = buildProject({ ...answers, ...trials }, additions);
+    const missing = project.questions.filter(item => project.choices[item.id] === undefined);
+    setPending(null);
+    if (missing.length) {
+      if (pending) {
+        for (const item of project.questions) {
+          if (trials[item.id] === (answers[item.id] ?? item.defaultIndex)) delete trials[item.id];
+        }
+        setDrafts(trials);
+        setLastEdit(Object.keys(pending).at(-1));
+      }
+      revealQuestion(missing[0], project.questions);
+      setStatus(`Choose ${listFormat.format(missing.map(item => item.title))} to compile this game.`);
+      return;
+    }
+    const accepted = { ...answers };
+    for (const item of project.questions) {
+      if (Object.hasOwn(trials, item.id)) accepted[item.id] = trials[item.id];
+    }
+    setChoices(accepted);
+    setDrafts({});
+    setStatus('');
+    const build = snapshotBuild(project);
+    setRelease(build);
+    setPlaying(build);
   }
 
   function selectAspect(next) {
@@ -464,7 +516,7 @@ function App() {
             onKeyDown={event => handleQuestionKey(event, item, open, followUps.length > 0)}
             onClick={() => open ? setExpanded(null) : inspect(item)}>
             {!followUps.length && <Arrow className="caret" />}
-            <span><strong>{item.title}</strong>{answer && <span className="answer"> · {answer.name}{isDraft && ' (trial)'}</span>}</span>
+            <span><strong>{item.title}</strong>{answer && <span className="answer"> · {answer.name}{isDraft ? ' (trial)' : item.defaultIndex === selected && answers[item.id] === undefined ? ' (default)' : ''}</span>}</span>
           </button>
         </div>
         <div className="decision-tools" role="group" aria-label={`${item.title} tools`}>
@@ -478,6 +530,7 @@ function App() {
       {pending && Object.hasOwn(pending, item.id) && <div className="working" role="status"><Sparkles /> Updating Little Worlds…</div>}
       {open && <div className="nested" id={optionsId}>
         <div className="question-meta"><span>{item.stage}</span>{item.critical && !chosen && <span>Critical</span>}</div>
+        {status && item.id === focused && <p className="status" role="status">{status}</p>}
         <OptionList question={item} selected={selected} onSelect={index => updateDraft(item.id, index)} />
       </div>}
       {active && <section className="decision-card panel" id={cardId} aria-labelledby={`${cardId}-title`} tabIndex={-1}>
@@ -527,10 +580,7 @@ function App() {
       <div className="breadcrumbs"><span className="brand"><Workflow /> Decisions</span><span className="slash">/</span><span>Little Worlds</span></div>
       <div className="toolbar">
         <button className="quiet" aria-label="Notebook" onClick={() => setNotebook(true)}><BookOpen /><span>Notebook</span></button>
-        <button className="primary compile" title="Restart the preview with chosen decisions" onClick={() => {
-          useChosenDecisions();
-          restartPreview();
-        }}><Hammer /> Compile <span>· {ready}</span></button>
+        <button className="primary compile" title="Build and play the current decisions" onClick={compile}><Hammer /> Compile</button>
       </div>
     </header>
     <main className="workspace">
@@ -598,7 +648,7 @@ function App() {
           })}
         </ul>
         <button className="next" disabled={!!pending} onClick={nextQuestion}><Plus /> Next question</button>
-        {!tool && status && <p className="status" role="status">{status}</p>}
+        {!tool && (!expanded || expanded !== focused) && status && <p className="status" role="status">{status}</p>}
       </section>
 
       <section id="preview" className="preview panel" aria-labelledby="preview-title" ref={preview} tabIndex={-1}
@@ -607,7 +657,9 @@ function App() {
           event.preventDefault();
           returnToOutline();
         }}>
-        <h2 id="preview-title">Live preview</h2>
+        <div className="panel-heading"><h2 id="preview-title">Live preview</h2>
+          {release && <button className="quiet" onClick={() => setPlaying(release)}>Play last build</button>}
+        </div>
         {hasActiveDrafts && <div className="preview-trial">
           <span role="status">Previewing drafts</span>
           <button className="quiet" onClick={() => {
@@ -620,9 +672,13 @@ function App() {
           : <Suspense fallback={<p role="status">Loading game…</p>}>
             <Game key={`${run}:${previewLevel}:${recipeKey}`} decisions={recipes} initialLevel={previewLevel} />
           </Suspense>}
+        <details className="examples"><summary>Playable examples</summary>
+          {exampleGames.map(game => <button key={game.name} className="secondary" onClick={() => setPlaying(game)}>{game.name}</button>)}
+        </details>
       </section>
     </main>
-    {notebook && <Notebook questions={chosenQuestions} choices={choices} onClose={() => setNotebook(false)} />}
+    {playing && <CompiledGame release={playing} onClose={() => setPlaying(null)} />}
+    {notebook && <Notebook questions={chosenQuestions} choices={choices} answers={answers} onClose={() => setNotebook(false)} />}
   </>;
 }
 

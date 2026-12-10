@@ -7,7 +7,7 @@ export const demoMechanic = {
 };
 
 const artStyle = {
-  id: 'art', title: 'Art style', stage: 'Direction', aspect: 'design',
+  id: 'art', defaultIndex: 0, title: 'Art style', stage: 'Direction', aspect: 'design',
   prompt: 'How should the world look?',
   options: [
     { name: 'Colour pixels', summary: 'Bright terrain and a full-colour explorer.', gains: 'Landmarks read by colour.', costs: 'A wider palette to balance.', undo: 'Low — switch the palette.' },
@@ -27,7 +27,7 @@ export function matchesAspect(item, aspect) {
 
 export const questions = [
   {
-    id: 'mechanic',
+    id: 'mechanic', defaultIndex: 0,
     parent: 'game-type', requires: 0,
     title: 'Core mechanic',
     prompt: 'How should the player interact with the world?',
@@ -48,7 +48,7 @@ export const questions = [
         undo: 'Medium — levels may depend on the dash.',
       },
       {
-        name: 'Exploration (Metroidvania)', summary: 'Richer gameplay, but a bigger scope.',
+        name: 'Exploration (Metroidvania)', summary: 'Discover a star to unlock a second jump in mid-air.',
         gains: 'More room for discovery and returning to old places.',
         costs: 'Needs a map, gating and more levels to test.',
         undo: 'High — changes how the whole world fits together.',
@@ -56,7 +56,7 @@ export const questions = [
     ],
   },
   {
-    id: 'level',
+    id: 'level', defaultIndex: 0,
     parent: 'game-type', requires: 0,
     title: 'Level design',
     prompt: 'What shape should the first level take?',
@@ -69,7 +69,7 @@ export const questions = [
     ],
   },
   {
-    id: 'fall-recovery', parent: 'level', title: 'Fall recovery', stage: 'Build', aspect: 'implementation',
+    id: 'fall-recovery', defaultIndex: 0, parent: 'level', title: 'Fall recovery', stage: 'Build', aspect: 'implementation',
     prompt: 'Where does the player respawn after falling?',
     options: [
       { name: 'Back to the start', summary: 'Falling sends the player to the first platform.', gains: 'One spawn point to maintain.', costs: 'Players repeat jumps they already made.', undo: 'Low — keep the same route.' },
@@ -88,6 +88,14 @@ export const questions = [
       { name: 'Collect three stars', summary: 'A reason to visit every platform.', gains: 'Rewards exploring the route.', costs: 'Adds a count to track.', undo: 'Low — remove the pickups.' },
     ],
   },
+  {
+    id: 'star-power', parent: 'progression', requires: 1, title: 'Star power', stage: 'Detail', aspect: 'design',
+    prompt: 'What happens when the three stars reach the lantern?',
+    options: [
+      { name: 'Light the beacon', summary: 'Deliver all three stars to finish at the summit.', gains: 'A clear finish at the top.', costs: 'One traversal of the route.', undo: 'Low — the platforms stay in place.' },
+      { name: 'Carry the flame home', summary: 'Light the lantern, then carry its flame back to the first ledge.', gains: 'The same gaps become a downhill return journey.', costs: 'The player must retrace the climb.', undo: 'Low — finish at the summit again.' },
+    ],
+  },
 ];
 
 export const gameType = {
@@ -101,7 +109,7 @@ export const gameType = {
 
 const adventureQuestions = [
   {
-    id: 'adventure-movement', parent: 'game-type', requires: 1, title: 'Movement', stage: 'Shape', aspect: 'design', prompt: 'How should the explorer get around?',
+    id: 'adventure-movement', defaultIndex: 0, parent: 'game-type', requires: 1, title: 'Movement', stage: 'Shape', aspect: 'design', prompt: 'How should the explorer get around?',
     options: [
       { name: 'Walk', summary: 'Explore the island at a steady pace.', gains: 'Easy to steer around trees.', costs: 'Long routes take more time.', undo: 'Low — adjust the walking speed.' },
       { name: 'Walk and sprint', summary: 'Hold Shift or use Sprint to move faster.', gains: 'Get across the island faster.', costs: 'Tighter turns take more care.', undo: 'Low — walking remains available.' },
@@ -115,7 +123,7 @@ const adventureQuestions = [
     ],
   },
   {
-    id: 'adventure-trail', parent: 'adventure-map', title: 'Trail visibility', stage: 'Shape', aspect: 'design',
+    id: 'adventure-trail', defaultIndex: 0, parent: 'adventure-map', title: 'Trail visibility', stage: 'Shape', aspect: 'design',
     prompt: 'How much help should the explorer get finding the gate?',
     options: [
       { name: 'Marked trail', summary: 'A dirt path shows the way to the gate.', gains: 'The route is readable on a small screen.', costs: 'Players have fewer reasons to look around.', undo: 'Low — hide the path without changing the island.' },
@@ -123,7 +131,7 @@ const adventureQuestions = [
     ],
   },
   {
-    id: 'adventure-collision', parent: 'adventure-map', title: 'Tree collision', stage: 'Build', aspect: 'implementation',
+    id: 'adventure-collision', defaultIndex: 0, parent: 'adventure-map', title: 'Tree collision', stage: 'Build', aspect: 'implementation',
     prompt: 'Which part of a tree should block movement?',
     options: [
       { name: 'Whole tile', summary: 'The player walks around each tree tile.', gains: 'Collision follows the tile grid.', costs: 'The visible space under the canopy still blocks movement.', undo: 'Low — change the collision footprint.' },
@@ -131,7 +139,7 @@ const adventureQuestions = [
     ],
   },
   {
-    id: 'adventure-bridge', parent: 'adventure-map', requires: 1, title: 'Bridge width', stage: 'Build', aspect: 'design',
+    id: 'adventure-bridge', defaultIndex: 0, parent: 'adventure-map', requires: 1, title: 'Bridge width', stage: 'Build', aspect: 'design',
     prompt: 'How much room should the explorer have on the bridge?',
     options: [
       { name: 'Wide bridge', summary: 'Two tiles give the explorer room to cross.', gains: 'Easier to line up the crossing.', costs: 'Less challenge at the river.', undo: 'Low — remove one row of planks.' },
@@ -155,6 +163,17 @@ const destinations = [
 
 const islandQuest = adventureQuestions.find(question => question.id === 'adventure-goal');
 
+function gemOrder(level, parent) {
+  return {
+    id: `gem-order-${level}`, parent, requires: 1, defaultIndex: 0, title: 'Gem order', stage: 'Shape', aspect: 'design',
+    prompt: 'How should the explorer unlock the gem seals?',
+    options: [
+      { name: 'Any order', summary: 'Collect gems along any route.', gains: 'Freedom to explore.', costs: 'Less route planning.', undo: 'Low — keep the same gem positions.' },
+      { name: 'Follow the glow', summary: 'Each gem lights the next one in the sequence.', gains: 'Creates a treasure trail across the island.', costs: 'A dormant gem needs a return visit.', undo: 'Low — release all three seals.' },
+    ],
+  };
+}
+
 function onward(level, parent) {
   return {
     id: `exit-${level}`, parent, title: `Beyond level ${level}`, stage: 'Build', aspect: 'design',
@@ -167,9 +186,10 @@ function recipeFor(question, choices) {
   return question.options[index]?.recipe ?? index;
 }
 
-export function buildQuestions(choices, additions) {
+export function buildProject(answers, additions) {
+  const choices = { ...answers };
   const active = new Map();
-  const candidates = [gameType, ...questions, ...adventureQuestions, artStyle, onward(1, 'adventure-goal')];
+  const candidates = [gameType, ...questions, ...adventureQuestions, artStyle, gemOrder(1, islandQuest.id), onward(1, islandQuest.id)];
   for (const question of candidates) {
     if (question.parent) {
       const parent = active.get(question.parent);
@@ -178,23 +198,24 @@ export function buildQuestions(choices, additions) {
     const item = {
       ...question, options: [...question.options, ...(additions[question.id] ?? [])],
     };
+    if (choices[item.id] === undefined && item.defaultIndex !== undefined) choices[item.id] = item.defaultIndex;
     active.set(item.id, item);
     if (item.id.startsWith('exit-') && choices[item.id] !== undefined && recipeFor(item, choices) > 0) {
       const level = Number(item.id.slice(5)) + 1;
       const quest = { ...islandQuest, id: `quest-${level}`, parent: item.id,
         requires: undefined, title: `Level ${level} objective` };
       const hazard = {
-        id: `hazard-${level}`, parent: quest.id, title: `Level ${level} hazard`, stage: 'Build', aspect: 'design',
+        id: `hazard-${level}`, defaultIndex: 0, parent: quest.id, title: `Level ${level} hazard`, stage: 'Build', aspect: 'design',
         prompt: 'What should the explorer encounter on the way?',
         options: [
           { name: 'Quiet passage', summary: 'Give the explorer time to look around.', gains: 'An unhurried route.', costs: 'Less pressure at the crossing.', undo: 'Low — introduce a patrol.' },
           { name: 'Patrolling wisp', summary: 'Dodge a roaming light. Touching it returns you to the entrance.', gains: 'A timing challenge along the trail.', costs: 'A collision costs progress along the route.', undo: 'Low — remove the patrol.' },
         ],
       };
-      candidates.push(quest, hazard, onward(level, quest.id));
+      candidates.push(quest, gemOrder(level, quest.id), hazard, onward(level, quest.id));
     }
   }
-  return [...active.values()];
+  return { questions: [...active.values()], choices };
 }
 
 export function resolveBuild(questions, choices) {
@@ -208,12 +229,36 @@ export function resolveBuild(questions, choices) {
   return build;
 }
 
-export function notebookText(questions, choices) {
+export function snapshotBuild({ questions, choices }) {
+  return {
+    recipes: resolveBuild(questions, choices),
+    decisions: questions.map(({ id, title, options }) => ({ id, title, answer: options[choices[id]].name })),
+  };
+}
+
+export function notebookText(questions, choices, answers) {
   const entries = questions.map((question) => {
     const option = question.options[choices[question.id]];
     if (!option) return `## ${question.title}\n\nOpen. ${question.prompt}`;
     const exit = option.gate ? `\nExit tile: column ${option.gate[0] + 1}, row ${option.gate[1] + 1}` : '';
-    return `## ${question.title}\n\nChosen option: ${option.name}${exit}\n\n- Gains: ${option.gains}\n- Costs: ${option.costs}\n- Reversibility: ${option.undo}`;
+    const label = answers[question.id] === undefined ? 'Default option' : 'Chosen option';
+    return `## ${question.title}\n\n${label}: ${option.name}${exit}\n\n- Gains: ${option.gains}\n- Costs: ${option.costs}\n- Reversibility: ${option.undo}`;
   });
   return ['# Little Worlds', ...entries].join('\n\n') + '\n';
 }
+
+export const exampleGames = [
+  {
+    name: 'Lantern run',
+    description: 'Dash between the ledges, collect three stars and bring the flame back to camp.',
+    answers: { 'game-type': 0, mechanic: 1, progression: 1, 'star-power': 1, 'fall-recovery': 1 },
+  },
+  {
+    name: 'The frost crossing',
+    description: 'Follow the glow to open the island gate. On the far side, a wisp patrols the snowy crossing.',
+    answers: { 'game-type': 1, 'adventure-map': 1, 'adventure-movement': 1, 'adventure-goal': 1,
+      'gem-order-1': 1, 'exit-1': 1, 'quest-2': 0, 'hazard-2': 1, 'exit-2': 0 },
+  },
+].map(({ name, description, answers }) => {
+  return { name, description, ...snapshotBuild(buildProject(answers, {})) };
+});

@@ -23,10 +23,10 @@ export default function Game({ decisions, initialLevel }) {
   const adventure = decisions['game-type'] === 1;
   const canSprint = decisions['adventure-movement'] === 1;
   const canDash = decisions.mechanic === 1;
-  const exploration = decisions.mechanic === 2;
   const canDoubleJump = decisions.mechanic === 3;
   const useCheckpoint = decisions['fall-recovery'] === 1;
-  const starsMode = decisions.progression === 1 || exploration;
+  const exploration = decisions.mechanic === 2;
+  const starsMode = decisions.progression === 1;
   const layout = routes[decisions.level ?? 0];
 
   useEffect(() => {
@@ -60,7 +60,7 @@ export default function Game({ decisions, initialLevel }) {
     container.append(canvas);
     const art = platformerArt(canvas, layout);
     const [goalX, goalY] = layout.at(-1);
-    const stars = starsMode ? layout.slice(-3).map(([x, y]) => ({ x: x - 0.28, y: y + 0.48, visible: true })) : [];
+    const stars = starsMode || exploration ? layout.slice(-3).map(([x, y]) => ({ x: x - 0.28, y: y + 0.48, visible: true })) : [];
     let facing = 1;
     let x = -4.35;
     let y = layout[0][1];
@@ -69,8 +69,10 @@ export default function Game({ decisions, initialLevel }) {
     let dy = 0;
     let grounded = true;
     let finished = false;
+    let carryingFlame = false;
     let dashAvailable = true;
-    let airJumpAvailable = canDoubleJump;
+    let airJumpUnlocked = canDoubleJump;
+    let airJumpAvailable = airJumpUnlocked;
     let previousTime = 0;
     let frame;
 
@@ -100,7 +102,7 @@ export default function Game({ decisions, initialLevel }) {
             dy = 0;
             grounded = true;
             dashAvailable = true;
-            airJumpAvailable = canDoubleJump;
+            airJumpAvailable = airJumpUnlocked;
             if (useCheckpoint && top !== layout[0][1]) {
               spawnX = platformX;
               spawnY = top;
@@ -114,21 +116,36 @@ export default function Game({ decisions, initialLevel }) {
           dy = 0;
           grounded = true;
           dashAvailable = true;
-          airJumpAvailable = canDoubleJump;
+          airJumpAvailable = airJumpUnlocked;
         }
         for (const star of stars) {
           if (star.visible && Math.abs(x - star.x) < 0.34 && Math.abs(y + 0.26 - star.y) < 0.45) {
             star.visible = false;
-            setMessage(`${stars.filter(object => !object.visible).length} / ${stars.length} stars`);
+            const count = stars.filter(object => !object.visible).length;
+            if (exploration && !airJumpUnlocked) {
+              airJumpUnlocked = true;
+              airJumpAvailable = true;
+              setMessage('Star found! Jump again in mid-air to reach higher ledges.');
+            } else setMessage(`${count} / ${stars.length} stars`);
           }
         }
-        if (Math.abs(x - goalX - 0.38) < 0.38 && y >= goalY - 0.05 && y < goalY + 0.9 && stars.every(star => !star.visible)) {
+        const hasEnding = decisions.progression === 0 || (starsMode && decisions['star-power'] !== undefined);
+        if (carryingFlame && Math.abs(x + 4.35) < 0.46 && grounded && Math.abs(y - layout[0][1]) < 0.1) {
           finished = true;
-          setMessage('You reached the beacon!');
+          setMessage('The flame is home. Trail complete!');
+        }
+        if (hasEnding && !carryingFlame && Math.abs(x - goalX - 0.38) < 0.38 && y >= goalY - 0.05 && y < goalY + 0.9 && (!starsMode || stars.every(star => !star.visible))) {
+          if (decisions['star-power'] === 1) {
+            carryingFlame = true;
+            setMessage('Lantern lit. Carry the flame back to the campfire!');
+          } else {
+            finished = true;
+            setMessage('You reached the beacon!');
+          }
         }
       }
       if (move) facing = Math.sign(move);
-      art.draw(x, y, move, facing, grounded, time, stars, goalX, goalY);
+      art.draw(x, y, move, facing, grounded, time, stars, decisions.progression === undefined ? null : goalX, goalY, carryingFlame);
       frame = requestAnimationFrame(animate);
     }
 
@@ -138,7 +155,6 @@ export default function Game({ decisions, initialLevel }) {
     const observer = new ResizeObserver(resize);
     observer.observe(container);
     resize();
-    resize();
     frame = requestAnimationFrame(animate);
 
     return () => {
@@ -147,7 +163,7 @@ export default function Game({ decisions, initialLevel }) {
       canvas.remove();
       input.current.clear();
     };
-  }, [level, adventure, canDash, canDoubleJump, decisions, layout, restart, starsMode, useCheckpoint]);
+  }, [level, adventure, canDash, canDoubleJump, decisions, exploration, layout, restart, starsMode, useCheckpoint]);
 
   function keyboard(event, down) {
     const action = (adventure ? adventureKeys : platformerKeys)[event.key];
@@ -189,8 +205,8 @@ export default function Game({ decisions, initialLevel }) {
       <span role="status">{keyboardActive ? 'Keyboard in game · Esc for decisions' : ''}</span>
     </div>
     {adventure
-      ? <p className="controls-hint">Arrow keys to walk{canSprint && ', hold Shift to sprint'}. {quest === undefined ? 'Explore the terrain.' : quest === 1 ? 'Find three gems to open the gate.' : decisions['adventure-trail'] === 1 ? 'Find the gate.' : 'Follow the trail to the gate.'}</p>
-      : <p className="controls-hint">Arrow keys to move, Space to jump{canDash && ', Shift to dash'}.{canDoubleJump && ' Jump again in mid-air.'}{starsMode && ' Collect the stars.'}</p>}
+      ? <p className="controls-hint">Arrow keys to walk{canSprint && ', hold Shift to sprint'}. {quest === undefined ? 'Explore the terrain.' : quest === 1 ? (decisions[`gem-order-${level}`] === 1 ? 'Follow the glowing gems in order to open the gate.' : 'Find three gems to open the gate.') : decisions['adventure-trail'] === 1 ? 'Find the gate.' : 'Follow the trail to the gate.'}</p>
+      : <p className="controls-hint">Arrow keys to move, Space to jump{canDash && ', Shift to dash'}.{canDoubleJump && ' Jump again in mid-air.'}{exploration && ' Find a star to unlock an air jump.'}{starsMode && ' Collect the stars.'}{decisions.progression === undefined && ' Choose Progression to add a goal.'}</p>}
     <div className="game-controls">
       {adventure ? <div className="direction-pad" role="group" aria-label="Walk">
         {touchButton('Up', 'up', ArrowUp)}
