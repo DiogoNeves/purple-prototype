@@ -62,7 +62,7 @@ try {
     await page.keyboard.press('Control+Space');
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowDown');
-    const dash = page.getByRole('group', { name: 'Decision options' }).getByRole('button', { name: 'Run, jump and dash' });
+    const dash = page.locator('#mechanic-options').getByRole('button', { name: 'Run, jump and dash' });
     assert.equal(await focusIsOn(dash), true);
     await page.keyboard.press('Enter');
     assert.equal(await dash.getAttribute('aria-pressed'), 'true');
@@ -129,7 +129,7 @@ try {
     await page.getByRole('button', { name: 'Next question' }).press('Enter');
     assert.equal(await focusIsOn(choiceRow(page, 'Island layout')), true);
     await choiceRow(page, 'Movement').click();
-    await page.getByRole('group', { name: 'Decision options' }).getByRole('button', { name: 'Walk and sprint' }).press('Enter');
+    await page.locator('#adventure-movement-options').getByRole('button', { name: 'Walk and sprint' }).press('Enter');
     await page.getByRole('button', { name: 'Sprint', exact: true }).waitFor();
     const movement = choiceRow(page, 'Movement');
     assert.match(await movement.innerText(), /Walk and sprint \(trial\)/);
@@ -259,13 +259,23 @@ try {
     await choose(page, 'Beyond level 3', /End the journey/);
     const questRow = choiceRow(page, 'Quest');
     const finalLevel = choiceRow(page, 'Beyond level 3');
-    await page.getByRole('button', { name: 'Collapse Beyond level 2', exact: true }).click();
-    await page.getByRole('button', { name: 'Collapse Quest', exact: true }).click();
+    const destination = choiceRow(page, 'Beyond level 2');
+    const questOptions = page.locator('#adventure-goal-options');
+    await questOptions.waitFor();
+    await destination.click();
+    assert.equal(await questOptions.isVisible(), true);
+    assert.equal(await page.locator('#exit-2-options').isVisible(), false);
+    assert.equal(await finalLevel.isVisible(), false);
+    await questRow.click();
+    assert.equal(await questOptions.isVisible(), false);
     assert.equal(await choiceRow(page, 'Beyond level 1').isVisible(), false);
     await questRow.press('ArrowRight');
+    assert.equal(await questOptions.isVisible(), true);
     assert.equal(await choiceRow(page, 'Beyond level 1').isVisible(), true);
     assert.equal(await finalLevel.isVisible(), false);
-    await page.getByRole('button', { name: 'Expand Beyond level 2', exact: true }).click();
+    await page.screenshot({ path: `${output}/expanded-quest.png` });
+    await destination.press('ArrowRight');
+    assert.equal(await page.locator('#exit-2-options').isVisible(), true);
     assert.match(await finalLevel.innerText(), /End the journey/);
 
     await choose(page, 'Quest', /Reach the gate/);

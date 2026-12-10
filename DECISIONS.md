@@ -117,3 +117,9 @@ Each adventure gate can end the game or lead to a destination with its own objec
 **Accepted · 2026-12-10**
 
 The outline shows the baseline behaviour the renderer already uses, including movement, art and platform layout. Story and progression choices stay open. Compile directs the user to missing answers and preserves their trials. Once all active questions have answers, Compile accepts the active trials and saves the resolved game in browser storage. The compiled game opens at level one and can be replayed independently of later edits.
+
+## 0013 — Expand each decision with its options
+
+**Accepted · 2026-12-10**
+
+One disclosure per question shows its options and direct follow-ups together. Collapsing a child leaves the parent’s options in view. A parent remembers which children were expanded when it reopens. Trade-offs shows the same choices with their descriptions.

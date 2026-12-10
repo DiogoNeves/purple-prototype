@@ -167,7 +167,6 @@ function CompiledGame({ release, onClose }) {
 function App() {
   const [saved] = useState(readProject);
   const [focused, setFocused] = useState('game-type');
-  const [expanded, setExpanded] = useState(null);
   const [zoom, setZoom] = useState(null);
   const [aspect, setAspect] = useState('all');
   const [folded, setFolded] = useState({});
@@ -239,7 +238,7 @@ function App() {
 
   function inspect(next) {
     setFocused(next.id);
-    setExpanded(next.id);
+    setFolded(previous => ({ ...previous, [next.id]: false }));
     setTool(null);
     setEditing(false);
     setStatus('');
@@ -258,7 +257,7 @@ function App() {
       return;
     }
     if (fromKeyboard) pendingFocus.current = `${item.id}-details`;
-    if (item.id !== focused) setExpanded(null);
+    setFolded(previous => ({ ...previous, [item.id]: false }));
     setFocused(item.id);
     setTool(label);
     setEditing(false);
@@ -317,7 +316,6 @@ function App() {
     }
     if (!remainsVisible(question)) {
       setFocused(null);
-      setExpanded(null);
       setTool(null);
       setEditing(false);
     }
@@ -362,7 +360,7 @@ function App() {
     const next = ordered.find(item => matchesAspect(item, aspect) && previewChoices[item.id] === undefined);
     if (next) revealQuestion(next);
     else {
-      setExpanded(null);
+      setFocused(null);
       setTool(null);
       setStatus('No open questions in this view.');
     }
@@ -416,7 +414,9 @@ function App() {
     setEditing(false);
     setStatus('');
     pendingFocus.current = returnId ?? 'outline-title';
-    if (next && questions.some(item => item.id === next)) setExpanded(next);
+    if (next && questions.some(item => item.id === next)) {
+      setFolded(previous => ({ ...previous, [next]: false }));
+    }
   }
 
   function handleZoomKey(event, id) {
@@ -428,16 +428,16 @@ function App() {
     return false;
   }
 
-  function foldBranch(id, collapse) {
-    setFolded(previous => ({ ...previous, [id]: collapse }));
-    if (collapse && expanded === id) setExpanded(null);
-    if (collapse && focused === id) {
+  function collapseQuestion(id) {
+    setFolded(previous => ({ ...previous, [id]: true }));
+    if (focused === id || ancestorsOf(question, questions).some(parent => parent.id === id)) {
+      setFocused(id);
       setTool(null);
       setEditing(false);
     }
   }
 
-  function handleQuestionKey(event, item, open, hasChildren) {
+  function handleQuestionKey(event, item, open) {
     if (handleZoomKey(event, item.id)) return;
     if (event.altKey || event.shiftKey) return;
     const command = event.ctrlKey || event.metaKey;
@@ -446,18 +446,13 @@ function App() {
     const collapse = command ? event.key === 'ArrowUp' : event.key === 'ArrowLeft';
     if (toggle || expand || collapse) {
       event.preventDefault();
-      if (hasChildren && (toggle || collapse || (expand && folded[item.id]))) {
-        foldBranch(item.id, toggle ? !folded[item.id] : collapse);
-        return;
-      }
-      const hasCard = item.id === focused && tool;
-      if (toggle ? open || hasCard : collapse) {
-        if (open) setExpanded(null);
-        else if (hasCard) dismissTool();
+      if (collapse || (toggle && open)) {
+        if (open) collapseQuestion(item.id);
       } else if (!open) {
         inspect(item);
       } else if (!command) {
-        document.getElementById(`${item.id}-option-${previewChoices[item.id] ?? 0}`)?.focus();
+        const selected = pending?.[item.id] ?? previewChoices[item.id] ?? 0;
+        document.getElementById(`${item.id}-option-${selected}`)?.focus();
       }
       return;
     }
@@ -466,7 +461,8 @@ function App() {
 
   function renderQuestion(item) {
     const active = item.id === focused ? tool : null;
-    const open = item.id === expanded && !active;
+    const followUps = visibleQuestions.filter(question => question.parent === item.id);
+    const open = !(folded[item.id] ?? (followUps.length === 0));
     const isDraft = Object.hasOwn(drafts, item.id);
     const answer = item.options[previewChoices[item.id]];
     const chosen = answer && !isDraft;
@@ -480,7 +476,6 @@ function App() {
       updateDraft(item.id, selected);
       restartPreview();
     };
-    const followUps = visibleQuestions.filter(question => question.parent === item.id);
     const parentTrials = active === 'Trade-offs'
       ? draftedAncestors(item).map(parent => parent.options[drafts[parent.id]].name)
       : [];
@@ -498,27 +493,20 @@ function App() {
           event.target.closest('.nested')) {
         event.preventDefault();
         document.getElementById(questionId)?.focus();
-        if (event.key === 'Escape') setExpanded(null);
+        if (event.key === 'Escape') collapseQuestion(item.id);
       }
     }}>
       <div className="decision-row">
         {zoom !== item.id && <button className={chosen ? 'zoom-bullet chosen-bullet' : 'zoom-bullet'}
           aria-label={`Zoom into ${item.title}`} onClick={() => changeZoom(item.id)}>{chosen && <Check />}</button>}
-        <div className="question-label">
-          {followUps.length > 0 && <button type="button" className="branch-toggle"
-            aria-label={`${folded[item.id] ? 'Expand' : 'Collapse'} ${item.title}`}
-            aria-expanded={!folded[item.id]} aria-controls={`${item.id}-children`}
-            onClick={() => foldBranch(item.id, !folded[item.id])}>
-            {folded[item.id] ? <ChevronRight /> : <ChevronDown />}
-          </button>}
-          <button id={questionId} className="question outline-row" aria-expanded={open} aria-controls={open ? optionsId : undefined}
-            aria-describedby="outline-keys" aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Home End Control+Space"
-            onKeyDown={event => handleQuestionKey(event, item, open, followUps.length > 0)}
-            onClick={() => open ? setExpanded(null) : inspect(item)}>
-            {!followUps.length && <Arrow className="caret" />}
-            <span><strong>{item.title}</strong>{answer && <span className="answer"> · {answer.name}{isDraft ? ' (trial)' : item.defaultIndex === selected && answers[item.id] === undefined ? ' (default)' : ''}</span>}</span>
-          </button>
-        </div>
+        <button id={questionId} className="question outline-row" aria-expanded={open}
+          aria-controls={open ? `${active === 'Trade-offs' ? cardId : optionsId}${followUps.length ? ` ${item.id}-children` : ''}` : undefined}
+          aria-describedby="outline-keys" aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Home End Control+Space"
+          onKeyDown={event => handleQuestionKey(event, item, open)}
+          onClick={() => open ? collapseQuestion(item.id) : inspect(item)}>
+          <Arrow className="caret" />
+          <span><strong>{item.title}</strong>{answer && <span className="answer"> · {answer.name}{isDraft ? ' (trial)' : item.defaultIndex === selected && answers[item.id] === undefined ? ' (default)' : ''}</span>}</span>
+        </button>
         <div className="decision-tools" role="group" aria-label={`${item.title} tools`}>
           {tools.map(({ label, icon: Icon }) => <button key={label}
             ref={active === label ? activeTool : null}
@@ -528,9 +516,9 @@ function App() {
         </div>
       </div>
       {pending && Object.hasOwn(pending, item.id) && <div className="working" role="status"><Sparkles /> Updating Little Worlds…</div>}
-      {open && <div className="nested" id={optionsId}>
+      {open && active !== 'Trade-offs' && <div className="nested" id={optionsId}>
         <div className="question-meta"><span>{item.stage}</span>{item.critical && !chosen && <span>Critical</span>}</div>
-        {status && item.id === focused && <p className="status" role="status">{status}</p>}
+        {status && !active && item.id === focused && <p className="status" role="status">{status}</p>}
         <OptionList question={item} selected={selected} onSelect={index => updateDraft(item.id, index)} />
       </div>}
       {active && <section className="decision-card panel" id={cardId} aria-labelledby={`${cardId}-title`} tabIndex={-1}>
@@ -569,7 +557,7 @@ function App() {
         </>}
         {status && <p className="status" role="status">{status}</p>}
       </section>}
-      {followUps.length > 0 && <ul hidden={!!folded[item.id]} id={`${item.id}-children`} className="decision-branch follow-ups" aria-label={`${item.title} follow-ups`} role="list">
+      {followUps.length > 0 && <ul hidden={!open} id={`${item.id}-children`} className="decision-branch follow-ups" aria-label={`${item.title} follow-ups`} role="list">
         {followUps.map(renderQuestion)}
       </ul>}
     </li>;
@@ -648,7 +636,7 @@ function App() {
           })}
         </ul>
         <button className="next" disabled={!!pending} onClick={nextQuestion}><Plus /> Next question</button>
-        {!tool && (!expanded || expanded !== focused) && status && <p className="status" role="status">{status}</p>}
+        {!tool && (!question || (folded[focused] ?? !visibleQuestions.some(item => item.parent === focused))) && status && <p className="status" role="status">{status}</p>}
       </section>
 
       <section id="preview" className="preview panel" aria-labelledby="preview-title" ref={preview} tabIndex={-1}
