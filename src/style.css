@@ -53,7 +53,8 @@ h1, h2 { margin: 0; font: 600 2.35rem/1 "Crimson Pro", Georgia, serif; letter-sp
 .outline-path { flex-wrap: wrap; }
 .outline-crumb { display: flex; align-items: center; gap: 5px; }
 .zoomed-project { margin: 8px 0 22px; }
-.node-header { position: relative; --branch-guide: 1.08em; }
+.decision { --branch-guide: 1.08em; }
+.node-header { position: relative; }
 .branch-actions {
   position: absolute; z-index: 1; inset-block-start: 100%;
   inset-inline-start: calc(var(--branch-guide) - 28px);
@@ -91,8 +92,8 @@ h1, h2 { margin: 0; font: 600 2.35rem/1 "Crimson Pro", Georgia, serif; letter-sp
 .decision-list, .decision-branch { margin: 0; padding: 0; list-style: none; }
 .decision-list { font-size: clamp(1.02rem, 1.45vw, 1.5rem); }
 .outline-section + .outline-section { margin-top: .65em; }
-.decision-branch:not(.zoomed-branch) { margin-left: 16px; padding-left: 7px; border-left: 1px solid var(--border); }
-.decision-branch.follow-ups { margin-left: 25px; }
+.decision-branch:not(.zoomed-branch, .follow-ups) { margin-left: 16px; padding-left: 7px; border-left: 1px solid var(--border); }
+.decision-branch.follow-ups { margin-left: var(--branch-guide); padding-left: 7px; border-left: 2px solid var(--border); }
 .section-row { display: grid; grid-template-columns: auto 1fr; align-items: center; }
 .section-title { border: 0; padding: 0 6px; text-align: left; min-height: 44px; background: transparent; font-weight: 650; border-radius: 8px; }
 .section-title svg { width: .75em; color: var(--muted); }
@@ -125,7 +126,7 @@ h1, h2 { margin: 0; font: 600 2.35rem/1 "Crimson Pro", Georgia, serif; letter-sp
 .question strong, .option-text { overflow-wrap: anywhere; }
 .suggested { border-radius: 999px; color: #4b31ba; white-space: nowrap; }
 .question-meta { display: flex; gap: 12px; margin: 0 0 6px; color: var(--muted); font-size: .78em; }
-.nested { border-left: 2px solid var(--border); margin-left: 1.08em; padding: .65em 0 1em clamp(23px, 4.3vw, 73px); }
+.nested { border-left: 2px solid var(--border); margin-left: var(--branch-guide); padding: .65em 0 1em clamp(23px, 4.3vw, 73px); }
 .option-list { display: grid; gap: 2px; }
 .option {
   display: flex; align-items: center; text-align: left; gap: 1.25em; border: 0;
@@ -208,7 +209,7 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--s
   .question .answer { display: block; font-size: .87em; }
   .decision-tools { padding-right: 0; }
   .decision-tools .icon-button { width: 36px; }
-  .decision-branch:not(.zoomed-branch) { margin-left: 10px; }
+  .decision-branch:not(.zoomed-branch, .follow-ups) { margin-left: 10px; }
   .aspect-switch { margin-bottom: 6px; }
   .aspect-switch label span { padding-inline: 10px; }
   .decision-card { margin-left: 0; }

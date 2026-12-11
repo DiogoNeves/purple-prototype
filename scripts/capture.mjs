@@ -285,6 +285,12 @@ try {
     assert.equal(await optionsTop(), restingTop);
     const guide = await questActions.boundingBox();
     const options = await questOptions.boundingBox();
+    const followUps = page.locator('#adventure-goal-children');
+    const nextRail = await followUps.boundingBox();
+    assert.equal(nextRail.x, options.x);
+    assert.equal(nextRail.y, options.y + options.height);
+    assert.equal(await followUps.evaluate(list => getComputedStyle(list).borderLeftWidth),
+      await questOptions.evaluate(panel => getComputedStyle(panel).borderLeftWidth));
     assert.equal(guide.y, options.y);
     assert.ok(guide.x < options.x);
     const gameActions = page.getByRole('group', { name: 'Game type branch actions' });
