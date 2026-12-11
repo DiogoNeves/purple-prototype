@@ -65,17 +65,30 @@ function scenery(ctx, height) {
   }
 }
 
-export function platformerArt(canvas, layout) {
+export function platformerArt(canvas, layout, sideScrolling) {
   const ctx = canvas.getContext('2d');
   const background = document.createElement('canvas');
-  const bg = background.getContext('2d');
-  const scale = 27;
-  const px = x => Math.round(width/2 + x*scale);
-  const py = y => Math.round(canvas.height*.54 - y*scale);
+  const terrain = document.createElement('canvas');
+  const bg = terrain.getContext('2d');
+  const leftEdge = Math.min(...layout.map(([x, , span]) => x - span / 2)) - 0.7;
+  const rightEdge = Math.max(...layout.map(([x, , span]) => x + span / 2)) + 0.7;
+  const lowest = Math.min(...layout.map(([, y]) => y));
+  const highest = Math.max(...layout.map(([, y]) => y));
+  let scale;
+  let originX;
+  let originY;
+  const px = x => Math.round(originX + x * scale);
+  const py = y => Math.round(originY - y * scale);
+
   function resize(aspect) {
     canvas.width = background.width = width;
-    canvas.height = background.height = Math.round(width/aspect);
-    scenery(bg, canvas.height);
+    canvas.height = background.height = terrain.height = Math.round(width / aspect);
+    // Leave room above the highest platform for a full jump and below for the terrain.
+    scale = sideScrolling ? Math.min(49, canvas.height / (highest - lowest + 3.25)) : 27;
+    originX = sideScrolling ? -leftEdge * scale : width / 2;
+    originY = sideScrolling ? canvas.height - (0.65 - lowest) * scale : canvas.height * 0.54;
+    terrain.width = sideScrolling ? Math.max(width, Math.ceil((rightEdge - leftEdge) * scale)) : width;
+    scenery(background.getContext('2d'), canvas.height);
     for (const [x,y,w] of layout) {
       const left=px(x-w/2), top=py(y), length=Math.round(w*scale);
       for (let i=0;i<length;i++) {
@@ -102,7 +115,11 @@ export function platformerArt(canvas, layout) {
     }
   }
   function draw(x,y,move,facing,grounded,time,stars,goalX,goalY,carryingFlame) {
-    ctx.drawImage(background,0,0);
+    const scroll = Math.max(0, Math.min(px(x) - width / 2, terrain.width - width));
+    ctx.drawImage(background, 0, 0);
+    ctx.save();
+    ctx.translate(-scroll, 0);
+    ctx.drawImage(terrain, 0, 0);
     const rect=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h);};
     if (goalX !== null) {
       const gx=px(goalX+.38), gy=py(goalY);
@@ -131,6 +148,7 @@ export function platformerArt(canvas, layout) {
       if(palette[ink]) rect(i-7,j-14+lift,1,1,palette[ink]);
     }));
     rect(-3-stride,-4+lift,3,4,'#392f44'); rect(1+stride,-4,3,4,'#493447');
+    ctx.restore();
     ctx.restore();
   }
   return { resize, draw };

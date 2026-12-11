@@ -58,7 +58,7 @@ export default function Game({ decisions, initialLevel }) {
     }
 
     container.append(canvas);
-    const art = platformerArt(canvas, layout);
+    const art = platformerArt(canvas, layout, decisions['platformer-camera'] === 1);
     const [goalX, goalY] = layout.at(-1);
     const stars = starsMode || exploration ? layout.slice(-3).map(([x, y]) => ({ x: x - 0.28, y: y + 0.48, visible: true })) : [];
     let facing = 1;

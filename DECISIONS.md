@@ -123,3 +123,9 @@ The outline shows the baseline behaviour the renderer already uses, including mo
 **Accepted · 2026-12-10**
 
 One disclosure per question shows its options and direct follow-ups together. Collapsing a child leaves the parent’s options in view. A parent remembers which children were expanded when it reopens. Trade-offs shows the same choices with their descriptions.
+
+## 0014 — Let the platformer camera scroll
+
+**Accepted · 2026-12-11**
+
+The platformer’s Camera decision offers Fixed view as the default and Side-scrolling as a trial or build choice. Side-scrolling follows the explorer horizontally within the route’s bounds and frames the platforms closer. Both modes play the same route, so the camera can be compared with the same jumps and objectives.

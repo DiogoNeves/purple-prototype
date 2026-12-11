@@ -77,6 +77,15 @@ export const questions = [
     ],
   },
   {
+    id: 'platformer-camera', defaultIndex: 0, parent: 'game-type', requires: 0,
+    title: 'Camera', stage: 'Build', aspect: 'shared',
+    prompt: 'How much of the route should the player see at once?',
+    options: [
+      { name: 'Fixed view', summary: 'Keep the whole route in view.', gains: 'See the destination and plan jumps from the start.', costs: 'The explorer appears smaller.', undo: 'Low — switch the camera and keep the route.' },
+      { name: 'Side-scrolling', summary: 'Follow the explorer horizontally and reveal the route as they move.', gains: 'More room for the explorer and nearby landings.', costs: 'Distant platforms are revealed as you approach.', undo: 'Low — switch the camera and keep the route.' },
+    ],
+  },
+  {
     id: 'progression',
     parent: 'game-type', requires: 0,
     title: 'Progression',
@@ -251,7 +260,7 @@ export const exampleGames = [
   {
     name: 'Lantern run',
     description: 'Dash between the ledges, collect three stars and bring the flame back to camp.',
-    answers: { 'game-type': 0, mechanic: 1, progression: 1, 'star-power': 1, 'fall-recovery': 1 },
+    answers: { 'game-type': 0, mechanic: 1, 'platformer-camera': 1, progression: 1, 'star-power': 1, 'fall-recovery': 1 },
   },
   {
     name: 'The frost crossing',

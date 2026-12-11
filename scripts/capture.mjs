@@ -315,6 +315,10 @@ try {
     assert.match(await mechanic.innerText(), /Spring boots/);
     await page.getByText(/Jump again in mid-air/).waitFor();
     assert.match(await choiceRow(page, 'Level design').innerText(), /Gentle climb.*default/);
+    assert.match(await choiceRow(page, 'Camera').innerText(), /Fixed view.*default/);
+    await choiceRow(page, 'Camera').click();
+    await page.locator('#platformer-camera-option-1').click();
+    await choiceRow(page, 'Camera').filter({ hasText: 'Side-scrolling (trial)' }).waitFor();
     const compile = page.getByRole('button', { name: 'Compile', exact: true });
     await compile.click();
     await page.getByText('Choose Progression to compile this game.').waitFor();
@@ -335,11 +339,20 @@ try {
       await page.keyboard.up(direction);
       await page.clock.runFor(1250);
     }
-    for (const distance of [2.55, 2.2, 2.46]) await traverse('ArrowRight', distance);
+    // This strip is away from the explorer, pickups and beacon in the first two jumps.
+    const leftEdge = () => built.locator('canvas').evaluate(canvas =>
+      Array.from(canvas.getContext('2d').getImageData(0, canvas.height - 60, 40, 60).data));
+    const startEdge = await leftEdge();
+    await traverse('ArrowRight', 2.55);
+    await traverse('ArrowRight', 2.2);
+    assert.notDeepEqual(await leftEdge(), startEdge);
+    await page.screenshot({ path: `${output}/side-scrolling.png` });
+    await traverse('ArrowRight', 2.46);
     await traverse('ArrowRight', .7, false);
     await built.getByText('Lantern lit. Carry the flame back to the campfire!').waitFor();
     for (const distance of [2.83, 2.2, 2.85]) await traverse('ArrowLeft', distance);
     await built.getByText('The flame is home. Trail complete!').waitFor();
+    assert.deepEqual(await leftEdge(), startEdge);
     await page.screenshot({ path: `${output}/compiled-game.png` });
     await built.getByRole('button', { name: 'Return to decisions' }).click();
     await choose(page, 'Progression', /Reach the beacon/);
@@ -348,6 +361,7 @@ try {
     await built.getByText(/Collect the stars/).waitFor();
     await built.getByText('Build decisions').click();
     await built.getByText('Carry the flame home', { exact: true }).waitFor();
+    await built.getByText('Side-scrolling', { exact: true }).waitFor();
     await page.keyboard.press('Escape');
     assert.deepEqual(errors, []);
     await context.close();
