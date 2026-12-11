@@ -129,3 +129,9 @@ One disclosure per question shows its options and direct follow-ups together. Co
 **Accepted · 2026-12-11**
 
 The platformer’s Camera decision offers Fixed view as the default and Side-scrolling as a trial or build choice. Side-scrolling follows the explorer horizontally within the route’s bounds and frames the platforms closer. Both modes play the same route, so the camera can be compared with the same jumps and objectives.
+
+## 0015 — Close descendants when a decision collapses
+
+**Accepted · 2026-12-11**
+
+Supersedes the reopening behaviour in 0013. Collapsing a node also collapses its descendants. Reopening it shows the node’s options and the direct child rows. Expand all and Collapse all act on the current aspect and zoom. The controls appear on hover or keyboard focus and stay visible on touch screens.

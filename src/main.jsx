@@ -3,7 +3,7 @@ import './style.css';
 import { createRoot } from 'react-dom/client';
 import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  BookOpen, Check, ChevronDown, ChevronRight, FlaskConical, Hammer,
+  BookOpen, Check, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, FlaskConical, Hammer,
   Minus, Plus, Scale, Sparkles, Undo2, Workflow, X,
 } from 'lucide-react';
 import { aspects, buildProject, demoMechanic, exampleGames, snapshotBuild, matchesAspect, notebookText, resolveBuild } from './decisions';
@@ -428,13 +428,32 @@ function App() {
     return false;
   }
 
-  function collapseQuestion(id) {
-    setFolded(previous => ({ ...previous, [id]: true }));
-    if (focused === id || ancestorsOf(question, questions).some(parent => parent.id === id)) {
-      setFocused(id);
+  function setBranchFolded(ids, collapse, fallbackFocus = null) {
+    setFolded(previous => {
+      const next = { ...previous };
+      for (const id of ids) next[id] = collapse;
+      return next;
+    });
+    if (collapse && ids.includes(focused)) {
+      setFocused(fallbackFocus);
       setTool(null);
       setEditing(false);
     }
+  }
+
+  function questionBranch(items, root) {
+    return items.filter(item => !root || item.id === root ||
+      ancestorsOf(item, questions).some(parent => parent.id === root)).map(item => item.id);
+  }
+
+  function collapseQuestion(id) {
+    setBranchFolded(questionBranch(questions, id), true, id);
+  }
+
+  function updateOutline(collapse) {
+    const ids = questionBranch(visibleQuestions, zoomedQuestion?.id);
+    if (!collapse && !zoom) ids.push(gameplay.id);
+    setBranchFolded(ids, collapse);
   }
 
   function handleQuestionKey(event, item, open) {
@@ -599,20 +618,29 @@ function App() {
             {zoomedQuestion && <p>{zoomedQuestion.prompt}</p>}
           </div>
         </div>
-        <fieldset className="aspect-switch">
-          <legend className="visually-hidden">Aspect</legend>
-          {aspects.map(({ id, title }) => <label key={id}>
-            <input className="visually-hidden" type="radio" name="aspect" value={id} checked={aspect === id} onChange={() => selectAspect(id)} />
-            <span>{title}</span>
-          </label>)}
-        </fieldset>
+        <div className="outline-toolbar">
+          <fieldset className="aspect-switch">
+            <legend className="visually-hidden">Aspect</legend>
+            {aspects.map(({ id, title }) => <label key={id}>
+              <input className="visually-hidden" type="radio" name="aspect" value={id} checked={aspect === id} onChange={() => selectAspect(id)} />
+              <span>{title}</span>
+            </label>)}
+          </fieldset>
+          <div className="outline-actions" role="group" aria-label="Outline actions">
+            <button className="icon-button" aria-label="Expand all" title="Expand all" onClick={() => updateOutline(false)}><ChevronsUpDown /></button>
+            <button className="icon-button" aria-label="Collapse all" title="Collapse all" onClick={() => updateOutline(true)}><ChevronsDownUp /></button>
+          </div>
+        </div>
         <a className="preview-link" href="#preview">Game preview <ChevronDown /></a>
         <p id="outline-keys" className="visually-hidden">Use Up and Down to move through the outline, Right to expand and Left to collapse. Use Command or Alt plus period to zoom in.</p>
         <ul className="decision-list" role="list">
           {sections.filter(section => !zoom || section.id === currentSection.id).map(section => {
             const branchOpen = Boolean(zoom) || !folded[section.id];
             const SectionCaret = branchOpen ? ChevronDown : ChevronRight;
-            const updateBranch = open => setFolded(previous => ({ ...previous, [section.id]: !open }));
+            const updateBranch = open => {
+              const ids = open ? [section.id] : [section.id, ...questions.map(item => item.id)];
+              setBranchFolded(ids, !open);
+            };
             return <li key={section.id} className="outline-section">
               {!zoom && <div className="section-row">
                 <button className="zoom-bullet" aria-label={`Zoom into ${section.title}`} onClick={() => changeZoom(section.id)} />
