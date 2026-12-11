@@ -262,9 +262,13 @@ try {
     const firstDestination = choiceRow(page, 'Beyond level 1');
     const destination = choiceRow(page, 'Beyond level 2');
     const questOptions = page.locator('#adventure-goal-options');
-    const expandAll = page.getByRole('button', { name: 'Expand all' });
-    const collapseAll = page.getByRole('button', { name: 'Collapse all' });
-    await page.getByRole('group', { name: 'Outline actions' }).hover();
+    const questActions = page.getByRole('group', { name: 'Quest branch actions', exact: true });
+    const expandAll = questActions.getByRole('button', { name: 'Expand all' });
+    const collapseAll = questActions.getByRole('button', { name: 'Collapse all' });
+    await questRow.hover();
+    assert.equal(await questActions.evaluate(actions => getComputedStyle(actions).opacity), '1');
+    const gameActions = page.getByRole('group', { name: 'Game type branch actions' });
+    assert.equal(await gameActions.evaluate(actions => getComputedStyle(actions).opacity), '0');
     await expandAll.click();
     assert.match(await finalLevel.innerText(), /End the journey/);
     assert.equal(await page.locator('#exit-3-options').isVisible(), true);
@@ -283,7 +287,10 @@ try {
     await destination.press('ArrowRight');
     assert.equal(await page.locator('#quest-3-options').isVisible(), false);
     await collapseAll.press('Enter');
-    assert.equal(await page.locator('#game-type-options').isVisible(), false);
+    assert.equal(await questOptions.isVisible(), true);
+    assert.equal(await firstDestination.getAttribute('aria-expanded'), 'false');
+    assert.equal(await page.locator('#game-type-options').isVisible(), true);
+    assert.equal(await page.locator('#adventure-map-options').isVisible(), true);
     await expandAll.press('Enter');
     assert.equal(await page.locator('#exit-3-options').isVisible(), true);
 

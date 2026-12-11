@@ -135,3 +135,9 @@ The platformer’s Camera decision offers Fixed view as the default and Side-scr
 **Accepted · 2026-12-11**
 
 Supersedes the reopening behaviour in 0013. Collapsing a node also collapses its descendants. Reopening it shows the node’s options and the direct child rows. Expand all and Collapse all act on the current aspect and zoom. The controls appear on hover or keyboard focus and stay visible on touch screens.
+
+## 0016 — Put bulk controls beneath their parent node
+
+**Accepted · 2026-12-11**
+
+Moves the bulk controls introduced in 0015 beneath each expanded parent. Expand all and Collapse all act on that parent’s descendants in the current aspect. The parent stays open so its choices and direct child rows remain visible.

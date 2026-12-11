@@ -53,17 +53,20 @@ h1, h2 { margin: 0; font: 600 2.35rem/1 "Crimson Pro", Georgia, serif; letter-sp
 .outline-path { flex-wrap: wrap; }
 .outline-crumb { display: flex; align-items: center; gap: 5px; }
 .zoomed-project { margin: 8px 0 22px; }
-.outline-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 8px; margin-bottom: 16px; }
-.outline-actions { display: flex; margin-left: auto; }
-.outline-actions .icon-button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; color: var(--muted); border-radius: 9px; }
-.outline-actions .icon-button:hover { background: var(--selected); }
+.branch-actions { display: flex; justify-content: flex-end; }
+.branch-actions .icon-button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; color: var(--muted); border-radius: 8px; }
+.branch-actions .icon-button:hover { background: var(--selected); }
 @media (hover: hover) and (pointer: fine) {
-  .outline-actions { opacity: 0; pointer-events: none; }
-  .outline:hover .outline-actions, .outline-actions:focus-within { opacity: 1; pointer-events: auto; }
+  .branch-actions { opacity: 0; pointer-events: none; }
+  .node-header:hover > .branch-actions, .node-header:has(:focus-visible) > .branch-actions {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .branch-actions .icon-button { width: 36px; height: 28px; }
 }
 .aspect-switch {
   display: flex; flex-wrap: wrap; width: fit-content; min-width: 0; max-width: 100%;
-  gap: 3px; margin: 0; padding: 3px; border: 1px solid var(--border);
+  gap: 3px; margin: 0 0 16px; padding: 3px; border: 1px solid var(--border);
   border-radius: 16px; background: var(--surface); font-size: .9rem;
 }
 .aspect-switch label { cursor: pointer; }
@@ -191,7 +194,7 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--s
   .decision-tools { padding-right: 0; }
   .decision-tools .icon-button { width: 36px; }
   .decision-branch:not(.zoomed-branch) { margin-left: 10px; }
-  .outline-toolbar { margin-bottom: 6px; }
+  .aspect-switch { margin-bottom: 6px; }
   .aspect-switch label span { padding-inline: 10px; }
   .decision-card { margin-left: 0; }
   .preview { position: static; scroll-margin-top: 10px; }
