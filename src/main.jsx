@@ -543,6 +543,7 @@ function App() {
       </div>
       {pending && Object.hasOwn(pending, item.id) && <div className="working" role="status"><Sparkles /> Updating Little Worlds…</div>}
       {open && active !== 'Trade-offs' && <div className="nested" id={optionsId}>
+        {followUps.length > 0 && <span className="branch-guide" aria-hidden="true" />}
         <div className="question-meta"><span>{item.stage}</span>{item.critical && !chosen && <span>Critical</span>}</div>
         {status && !active && item.id === focused && <p className="status" role="status">{status}</p>}
         <OptionList question={item} selected={selected} onSelect={index => updateDraft(item.id, index)} />
@@ -584,6 +585,7 @@ function App() {
         {status && <p className="status" role="status">{status}</p>}
       </section>}
       {followUps.length > 0 && <ul hidden={!open} id={`${item.id}-children`} className="decision-branch follow-ups" aria-label={`${item.title} follow-ups`} role="list">
+        <li className="branch-guide" aria-hidden="true" />
         {followUps.map(renderQuestion)}
       </ul>}
     </li>;
@@ -662,6 +664,7 @@ function App() {
                   setBranchFolded(questionBranch(visibleQuestions), collapse)} />}
               </div>}
               {branchOpen && <ul className={zoom ? 'decision-branch zoomed-branch' : 'decision-branch'} role="list">
+                {!zoom && <li className="branch-guide" aria-hidden="true" />}
                 {visibleQuestions.filter(item => zoomedQuestion ? item.id === zoomedQuestion.id :
                   !item.parent && section === gameplay).map(renderQuestion)}
               </ul>}

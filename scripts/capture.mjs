@@ -269,8 +269,14 @@ try {
     await questRow.hover();
     const restingTop = await optionsTop();
     assert.equal(await questActions.evaluate(actions => getComputedStyle(actions).opacity), '0');
+    const optionGuide = questOptions.locator('.branch-guide');
+    const controlsHeight = (await questActions.boundingBox()).height;
     await questActions.hover();
     assert.equal(await questActions.evaluate(actions => getComputedStyle(actions).opacity), '1');
+    for (const y of [controlsHeight + 12, (await optionGuide.boundingBox()).height - 4]) {
+      await optionGuide.hover({ position: { x: 8, y } });
+      assert.equal(await questActions.evaluate(actions => getComputedStyle(actions).opacity), '1');
+    }
     assert.equal(await optionsTop(), restingTop);
     const guide = await questActions.boundingBox();
     const options = await questOptions.boundingBox();

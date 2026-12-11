@@ -67,9 +67,16 @@ h1, h2 { margin: 0; font: 600 2.35rem/1 "Crimson Pro", Georgia, serif; letter-sp
 .branch-actions .icon-button:hover { background: var(--selected); }
 .node-header:has(.branch-actions) ~ .working { padding-inline-start: 38px; }
 .node-header:has(.branch-actions) ~ .decision-card { margin-inline-start: 38px; }
+.branch-guide { display: none; }
 @media (hover: hover) and (pointer: fine) {
   .branch-actions { opacity: 0; }
-  .branch-actions:hover, .branch-actions:focus-within { opacity: 1; }
+  .nested:has(> .branch-guide), .decision-branch:has(> .branch-guide) { position: relative; }
+  .branch-guide { display: block; position: absolute; inset-block: 0; inset-inline-start: -9px; width: 16px; }
+  .decision-branch .follow-ups .follow-ups .follow-ups > .branch-guide { display: none; }
+  .branch-actions:hover, .branch-actions:focus-within,
+  :is(.decision, .outline-section):has(> :is(.nested, .decision-branch) > .branch-guide:hover) > .node-header > .branch-actions {
+    opacity: 1;
+  }
   .branch-actions .icon-button { height: 28px; }
 }
 .aspect-switch {
