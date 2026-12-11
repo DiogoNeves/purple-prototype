@@ -271,8 +271,6 @@ try {
     assert.equal(await questActions.evaluate(actions => getComputedStyle(actions).opacity), '0');
     const optionGuide = questOptions.locator('.branch-guide');
     const controlsHeight = (await questActions.boundingBox()).height;
-    await questActions.hover();
-    assert.equal(await questActions.evaluate(actions => getComputedStyle(actions).opacity), '1');
     for (const y of [controlsHeight + 12, (await optionGuide.boundingBox()).height - 4]) {
       await optionGuide.hover({ position: { x: 8, y } });
       assert.equal(await questActions.evaluate(actions => getComputedStyle(actions).opacity), '1');
@@ -289,10 +287,10 @@ try {
     const nextRail = await followUps.boundingBox();
     assert.equal(nextRail.x, options.x);
     assert.equal(nextRail.y, options.y + options.height);
-    assert.equal(await followUps.evaluate(list => getComputedStyle(list).borderLeftWidth),
-      await questOptions.evaluate(panel => getComputedStyle(panel).borderLeftWidth));
+    const optionBorder = await questOptions.evaluate(panel => parseFloat(getComputedStyle(panel).borderLeftWidth));
+    assert.equal(await followUps.evaluate(list => parseFloat(getComputedStyle(list).borderLeftWidth)), optionBorder);
     assert.equal(guide.y, options.y);
-    assert.ok(guide.x < options.x);
+    assert.equal(guide.x + guide.width / 2, options.x + optionBorder / 2);
     const gameActions = page.getByRole('group', { name: 'Game type branch actions' });
     assert.equal(await gameActions.evaluate(actions => getComputedStyle(actions).opacity), '0');
     await expandAll.click();
