@@ -141,3 +141,9 @@ Supersedes the reopening behaviour in 0013. Collapsing a node also collapses its
 **Accepted · 2026-12-11**
 
 Moves the bulk controls introduced in 0015 beneath each expanded parent. Expand all and Collapse all act on that parent’s descendants in the current aspect. The parent stays open so its choices and direct child rows remain visible.
+
+## 0017 — Overlay bulk controls on the branch guide
+
+**Accepted · 2026-12-11**
+
+The bulk controls from 0016 appear on the left guide of an expanded branch. They overlay the gutter so revealing or hiding them leaves the options in place. Keyboard focus reveals them, and they stay visible on touch screens.

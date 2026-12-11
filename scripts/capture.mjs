@@ -265,8 +265,17 @@ try {
     const questActions = page.getByRole('group', { name: 'Quest branch actions', exact: true });
     const expandAll = questActions.getByRole('button', { name: 'Expand all' });
     const collapseAll = questActions.getByRole('button', { name: 'Collapse all' });
+    const optionsTop = () => questOptions.evaluate(options => options.offsetTop);
     await questRow.hover();
+    const restingTop = await optionsTop();
+    assert.equal(await questActions.evaluate(actions => getComputedStyle(actions).opacity), '0');
+    await questActions.hover();
     assert.equal(await questActions.evaluate(actions => getComputedStyle(actions).opacity), '1');
+    assert.equal(await optionsTop(), restingTop);
+    const guide = await questActions.boundingBox();
+    const options = await questOptions.boundingBox();
+    assert.equal(guide.y, options.y);
+    assert.ok(guide.x < options.x);
     const gameActions = page.getByRole('group', { name: 'Game type branch actions' });
     assert.equal(await gameActions.evaluate(actions => getComputedStyle(actions).opacity), '0');
     await expandAll.click();

@@ -53,16 +53,24 @@ h1, h2 { margin: 0; font: 600 2.35rem/1 "Crimson Pro", Georgia, serif; letter-sp
 .outline-path { flex-wrap: wrap; }
 .outline-crumb { display: flex; align-items: center; gap: 5px; }
 .zoomed-project { margin: 8px 0 22px; }
-.branch-actions { display: flex; justify-content: flex-end; }
-.branch-actions .icon-button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; color: var(--muted); border-radius: 8px; }
+.node-header { position: relative; --branch-guide: 1.08em; }
+.branch-actions {
+  position: absolute; z-index: 1; inset-block-start: 100%;
+  inset-inline-start: max(0px, calc(var(--branch-guide) - 14px));
+  display: grid; border-radius: 8px; background: var(--surface);
+}
+.outline-section > .node-header > .branch-actions { inset-inline-start: -10px; }
+.branch-actions .icon-button {
+  display: grid; place-items: center; width: 28px; height: 44px;
+  padding: 0; color: var(--muted); border-radius: 8px;
+}
 .branch-actions .icon-button:hover { background: var(--selected); }
+.node-header:has(.branch-actions) ~ .working { padding-inline-start: 38px; }
+.node-header:has(.branch-actions) ~ .decision-card { margin-inline-start: 38px; }
 @media (hover: hover) and (pointer: fine) {
-  .branch-actions { opacity: 0; pointer-events: none; }
-  .node-header:hover > .branch-actions, .node-header:has(:focus-visible) > .branch-actions {
-    opacity: 1;
-    pointer-events: auto;
-  }
-  .branch-actions .icon-button { width: 36px; height: 28px; }
+  .branch-actions { opacity: 0; }
+  .branch-actions:hover, .branch-actions:focus-within { opacity: 1; }
+  .branch-actions .icon-button { height: 28px; }
 }
 .aspect-switch {
   display: flex; flex-wrap: wrap; width: fit-content; min-width: 0; max-width: 100%;
