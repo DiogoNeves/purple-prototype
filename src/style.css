@@ -56,23 +56,23 @@ h1, h2 { margin: 0; font: 600 2.35rem/1 "Crimson Pro", Georgia, serif; letter-sp
 .node-header { position: relative; --branch-guide: 1.08em; }
 .branch-actions {
   position: absolute; z-index: 1; inset-block-start: 100%;
-  inset-inline-start: max(0px, calc(var(--branch-guide) - 14px));
+  inset-inline-start: calc(var(--branch-guide) - 28px);
   display: grid; border-radius: 8px; background: var(--surface);
 }
-.outline-section > .node-header > .branch-actions { inset-inline-start: -10px; }
+.outline-section > .node-header > .branch-actions { inset-inline-start: -14px; }
 .branch-actions .icon-button {
-  display: grid; place-items: center; width: 28px; height: 44px;
+  display: grid; place-items: center; width: 24px; height: 44px;
   padding: 0; color: var(--muted); border-radius: 8px;
 }
 .branch-actions .icon-button:hover { background: var(--selected); }
 .node-header:has(.branch-actions) ~ .working { padding-inline-start: 38px; }
 .node-header:has(.branch-actions) ~ .decision-card { margin-inline-start: 38px; }
-.branch-guide { display: none; }
+.nested:has(> .branch-guide), .decision-branch:has(> .branch-guide) { position: relative; }
+.branch-guide { position: absolute; inset-block: 0; inset-inline-start: -9px; width: 16px; }
+.branch-guide button { display: block; width: 100%; height: 100%; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.decision-branch .follow-ups .follow-ups .follow-ups > .branch-guide { display: none; }
 @media (hover: hover) and (pointer: fine) {
   .branch-actions { opacity: 0; }
-  .nested:has(> .branch-guide), .decision-branch:has(> .branch-guide) { position: relative; }
-  .branch-guide { display: block; position: absolute; inset-block: 0; inset-inline-start: -9px; width: 16px; }
-  .decision-branch .follow-ups .follow-ups .follow-ups > .branch-guide { display: none; }
   .branch-actions:hover, .branch-actions:focus-within,
   :is(.decision, .outline-section):has(> :is(.nested, .decision-branch) > .branch-guide:hover) > .node-header > .branch-actions {
     opacity: 1;

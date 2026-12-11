@@ -147,3 +147,9 @@ Moves the bulk controls introduced in 0015 beneath each expanded parent. Expand 
 **Accepted · 2026-12-11**
 
 The bulk controls from 0016 appear on the left guide of an expanded branch. They overlay the gutter so revealing or hiding them leaves the options in place. Keyboard focus reveals them, and they stay visible on touch screens.
+
+## 0018 — Toggle the branch from its guide
+
+**Accepted · 2026-12-11**
+
+Clicking or tapping anywhere along the guide expands the descendants. Clicking it again when they are all expanded collapses them. The parent stays open and its explicit expand and collapse controls remain available beside the guide.

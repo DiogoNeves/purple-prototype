@@ -171,6 +171,13 @@ function BranchActions({ title, onFold }) {
   </div>;
 }
 
+function BranchGuide({ title, onToggle, listItem = false }) {
+  const control = <button type="button" aria-label={`Toggle ${title} descendants`} tabIndex={-1} onClick={onToggle} />;
+  return listItem
+    ? <li className="branch-guide" role="presentation">{control}</li>
+    : <span className="branch-guide">{control}</span>;
+}
+
 function App() {
   const [saved] = useState(readProject);
   const [focused, setFocused] = useState('game-type');
@@ -457,6 +464,11 @@ function App() {
     setBranchFolded(questionBranch(questions, id), true, id);
   }
 
+  function toggleDescendants(ids, parent) {
+    const allExpanded = ids.every(id => !(folded[id] ?? !visibleQuestions.some(item => item.parent === id)));
+    setBranchFolded(ids, allExpanded, parent);
+  }
+
   function handleQuestionKey(event, item, open) {
     if (handleZoomKey(event, item.id)) return;
     if (event.altKey || event.shiftKey) return;
@@ -483,6 +495,8 @@ function App() {
     const active = item.id === focused ? tool : null;
     const followUps = visibleQuestions.filter(question => question.parent === item.id);
     const open = !(folded[item.id] ?? (followUps.length === 0));
+    const descendants = () => questionBranch(visibleQuestions, item.id).filter(id => id !== item.id);
+    const toggleGuide = () => toggleDescendants(descendants(), item.id);
     const isDraft = Object.hasOwn(drafts, item.id);
     const answer = item.options[previewChoices[item.id]];
     const chosen = answer && !isDraft;
@@ -536,14 +550,12 @@ function App() {
               onClick={event => toggleTool(item, label, event.detail === 0)}><Icon /></button>)}
           </div>
         </div>
-        {open && followUps.length > 0 && <BranchActions title={item.title} onFold={collapse => {
-          const ids = questionBranch(visibleQuestions, item.id).filter(id => id !== item.id);
-          setBranchFolded(ids, collapse, item.id);
-        }} />}
+        {open && followUps.length > 0 && <BranchActions title={item.title} onFold={collapse =>
+          setBranchFolded(descendants(), collapse, item.id)} />}
       </div>
       {pending && Object.hasOwn(pending, item.id) && <div className="working" role="status"><Sparkles /> Updating Little Worlds…</div>}
       {open && active !== 'Trade-offs' && <div className="nested" id={optionsId}>
-        {followUps.length > 0 && <span className="branch-guide" aria-hidden="true" />}
+        {followUps.length > 0 && <BranchGuide title={item.title} onToggle={toggleGuide} />}
         <div className="question-meta"><span>{item.stage}</span>{item.critical && !chosen && <span>Critical</span>}</div>
         {status && !active && item.id === focused && <p className="status" role="status">{status}</p>}
         <OptionList question={item} selected={selected} onSelect={index => updateDraft(item.id, index)} />
@@ -585,7 +597,7 @@ function App() {
         {status && <p className="status" role="status">{status}</p>}
       </section>}
       {followUps.length > 0 && <ul hidden={!open} id={`${item.id}-children`} className="decision-branch follow-ups" aria-label={`${item.title} follow-ups`} role="list">
-        <li className="branch-guide" aria-hidden="true" />
+        <BranchGuide title={item.title} onToggle={toggleGuide} listItem />
         {followUps.map(renderQuestion)}
       </ul>}
     </li>;
@@ -664,7 +676,7 @@ function App() {
                   setBranchFolded(questionBranch(visibleQuestions), collapse)} />}
               </div>}
               {branchOpen && <ul className={zoom ? 'decision-branch zoomed-branch' : 'decision-branch'} role="list">
-                {!zoom && <li className="branch-guide" aria-hidden="true" />}
+                {!zoom && <BranchGuide title={section.title} onToggle={() => toggleDescendants(questionBranch(visibleQuestions))} listItem />}
                 {visibleQuestions.filter(item => zoomedQuestion ? item.id === zoomedQuestion.id :
                   !item.parent && section === gameplay).map(renderQuestion)}
               </ul>}

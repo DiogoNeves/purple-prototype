@@ -277,6 +277,11 @@ try {
       await optionGuide.hover({ position: { x: 8, y } });
       assert.equal(await questActions.evaluate(actions => getComputedStyle(actions).opacity), '1');
     }
+    const guideBottom = (await optionGuide.boundingBox()).height - 4;
+    await optionGuide.click({ position: { x: 8, y: guideBottom } });
+    assert.equal(await page.locator('#exit-3-options').isVisible(), true);
+    await optionGuide.click({ position: { x: 8, y: guideBottom } });
+    assert.equal(await firstDestination.getAttribute('aria-expanded'), 'false');
     assert.equal(await optionsTop(), restingTop);
     const guide = await questActions.boundingBox();
     const options = await questOptions.boundingBox();
