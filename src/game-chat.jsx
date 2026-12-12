@@ -1,3 +1,5 @@
+import { aiFetch } from './ai';
+import { Settings } from './settings';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Send, Sparkles, Workflow } from 'lucide-react';
 import { buildProject, demoMechanic } from './decisions';
@@ -63,7 +65,7 @@ export function GameChat({ initial, previousBrief, onIdea, current, history = []
     setBusy(true);
     onStream({});
     try {
-      const response = await fetch('/api/review', {
+      const response = await aiFetch({
         method: 'POST', signal: request.current.signal, headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ kind: 'game', initial, message: message.trim(), current, catalog, history: history.slice(-4) }),
       });
@@ -130,7 +132,7 @@ export function GameHome({ previous }) {
   const recipes = useMemo(() => JSON.parse(recipeKey), [recipeKey]);
   return <>
     <header className="topbar"><span className="brand"><Workflow /> Purple</span>
-      <div className="toolbar">{previous && <a href="#game">Resume game</a>}<a href="#little-worlds">Little Worlds</a></div>
+      <div className="toolbar"><Settings />{previous && <a href="#game">Resume game</a>}<a href="#little-worlds">Little Worlds</a></div>
     </header>
     <main className="workspace game-home">
       <section>

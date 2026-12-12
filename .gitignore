@@ -4,3 +4,8 @@ captures/
 .DS_Store
 .purple-reviews/
 .env*.local
+.env
+.env.*
+!.env.example
+*.pem
+*.key

@@ -17,7 +17,7 @@ Open the local development app at http://127.0.0.1:4173/ and describe a game. Th
 
 Choose an answer or type your own. Each revision sends the active decisions, brief, current game modules, requested change and recent chat to OpenAI. New questions appear beneath the choice that prompted them. **Explore further** asks for another layer. Use chat for cross-cutting changes. **Undo revision** keeps up to 16 prior snapshots in this session. The browser saves one current studio game locally. **Export project** downloads its decisions, history and code as JSON. **Download HTML** saves the playable build.
 
-Generated games use a 960 × 600 canvas with keyboard and pointer input. The player needs OffscreenCanvas support. Each request has a 68,000-byte input limit and 8,000 output tokens and reserves three of the same 100 local review slots. The app checks that the first frame runs. Playtest the rules and controls after each change.
+Generated games use a 960 × 600 canvas with keyboard and pointer input. The player needs OffscreenCanvas support. Each request has a 68,000-byte input limit and 8,000 output tokens and reserves three of the same 100 local review slots when using the local server key. The app checks that the first frame runs. Playtest the rules and controls after each change.
 
 ## Earlier preset projects
 
@@ -49,7 +49,15 @@ Use **All**, **Design**, or **Implementation** to change which questions the out
 
 The platformer probes takeoff and release timing with the same jump and collision code as the preview. The island experiment blocks one tile at a time to test route redundancy. These probes measure specific failure modes. They cannot measure enjoyment or establish player preference. The Notebook keeps up to 20 recent comparisons in this browser.
 
-For optional AI review on macOS, run `npm run key:setup` in Terminal and paste the key at the hidden prompt. Allow Keychain access when prompted. Setup reads the saved value back and checks it against your input. This verifies storage only. Repeat to rotate it. Purple reads the `Purple.OpenAI` Keychain entry when you ask for a review. Choose Allow when macOS prompts. With no saved entry, Purple uses the server environment variable `OPENAI_API_KEY`. To start the server, run `npm run dev -- --host 127.0.0.1`. Open `http://127.0.0.1:4173/`. **Ask AI → Challenge these options** sends the question, options including custom notes, proposed answer, reversal risk and local results to OpenAI. The local server uses `gpt-6.1-terra` with up to 32,000 input bytes and 1,200 output tokens per review. It reserves one of 100 attempts before each request, including failures. The ignored `.purple-reviews/` directory keeps this limit across restarts of the same checkout. The public static demo supports the local experiments and standalone export. AI review requires the local server.
+For optional AI review on macOS, run `npm run key:setup` in Terminal and paste the key at the hidden prompt. Allow Keychain access when prompted. Setup reads the saved value back and checks it against your input. This verifies storage only. Repeat to rotate it. Purple reads the `Purple.OpenAI` Keychain entry when you ask for a review. Choose Allow when macOS prompts. With no saved entry, Purple uses the server environment variable `OPENAI_API_KEY`. To start the server, run `npm run dev -- --host 127.0.0.1`. Open `http://127.0.0.1:4173/`. **Ask AI → Challenge these options** sends the question, options including custom notes, proposed answer, reversal risk and local results to OpenAI. The local server uses `gpt-6.1-terra` with up to 32,000 input bytes and 1,200 output tokens per review. It reserves one of 100 attempts before each request, including failures. The ignored `.purple-reviews/` directory keeps this limit across restarts of the same checkout. The public build requires a visitor-supplied key for AI. The local experiments and standalone export work without one.
+
+## Browser keys
+
+Open **Settings** to encrypt a personal OpenAI key with a passphrase. The browser stores ciphertext, salt and nonce. Enter the passphrase after a reload to unlock the current tab. **Remove key** deletes the browser copy. Revoke exposed keys at OpenAI. Use a trusted device and a separate, limited key. Scripts with access to this origin or browser extensions could capture the key while it is in use. A local server with Keychain is preferable for private development.
+
+Browser requests go directly to OpenAI and use the visitor’s account. The development server’s shared attempt limit applies only to its own key. A locked browser key blocks AI calls until unlocked or removed. The public build contains no development proxy client.
+
+Enable the local commit check with `git config --local core.hooksPath .githooks`. Run `node scripts/check-secrets.mjs --history --dist` after building. Add `--keychain` on macOS to compare against the actual saved key locally. The scan checks known patterns and cannot detect every encoding or prevent someone bypassing a hook.
 
 ## Keyboard controls
 

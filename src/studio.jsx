@@ -1,5 +1,7 @@
+import { aiFetch } from './ai';
+import { Settings } from './settings';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronRight, Download, RotateCcw, Send, Sparkles, Undo2, Workflow } from 'lucide-react';
+import { LoaderCircle, ChevronDown, ChevronRight, Download, RotateCcw, Send, Sparkles, Undo2, Workflow } from 'lucide-react';
 import { activeDecisions, revise } from './studio-model';
 import { playerDocument } from './studio-player';
 import { readPlan } from './plan-stream';
@@ -90,7 +92,7 @@ export function Studio({ previous, previousBrief }) {
     setPending(action);
     setError('');
     try {
-      const response = await fetch('/api/review', {
+      const response = await aiFetch({
         method: 'POST', signal: controller.signal, headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ kind: 'studio', brief: project.brief, modules: project.modules, action,
           decisions: [...new Set([...active, ...branch])].map(({ id, question, answer, parent, risk, options }) =>
@@ -121,9 +123,24 @@ export function Studio({ previous, previousBrief }) {
     develop({ type: 'choose', id: node.id, answer, message: node.question + ' → ' + answer });
   }
 
+  const stage = candidate ? 'Checking the first frame…' : preview?.building ? 'Building the game…'
+    : pending?.type === 'choose' ? 'Applying your choice…' : 'Mapping decisions…';
+  function stop() { request.current?.abort(); finish(); }
+  function progress() {
+    return <div className="incoming revision-progress">
+      <div className="revision-line">
+        <span role="status"><LoaderCircle aria-hidden="true" /> {stage}</span>
+        {pending.id && <button type="button" className="quiet" onClick={stop}>Stop</button>}
+      </div>
+      <ul aria-live="polite">{preview?.nodes.map((node, i) => <li key={i}><strong>{node.question}</strong>
+        <ul>{node.options.map((name, j) => <li key={j}>{name}</li>)}</ul></li>)}</ul>
+    </div>;
+  }
+
   function tree(parent = null) {
     return <ul>{active.filter(node => node.parent === parent).map(node => {
-      const expanded = open[node.id];
+      const changing = pending?.id === node.id;
+      const expanded = changing || open[node.id];
       const Arrow = expanded ? ChevronDown : ChevronRight;
       const selected = node.answer ?? (node.risk === 'reversible' ? node.options[0].name : null);
       const branch = node.id + '/' + node.answer;
@@ -142,10 +159,10 @@ export function Studio({ previous, previousBrief }) {
             if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') setOpen({ ...open, [node.id]: event.key === 'ArrowRight' });
           }}>
           <Arrow /><span><strong>{node.question}</strong>{selected && ' · ' + selected}</span>
-          <small className={selected ? '' : 'needs-you'}>{node.answer ? count ? count + ' more' : 'Chosen' : selected ? 'AI default' : 'Your call'}</small>
+          {changing ? <small className="needs-you">Updating…</small> : <small className={selected ? '' : 'needs-you'}>{node.answer ? count ? count + ' more' : 'Chosen' : selected ? 'AI default' : 'Your call'}</small>}
         </button>
         {expanded && <div className="plan-branch">
-          <div className="option-list detailed" onKeyDown={event => {
+          <div className="option-list detailed" aria-busy={changing} onKeyDown={event => {
             const options = [...event.currentTarget.querySelectorAll('button')];
             if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
               event.preventDefault();
@@ -154,9 +171,9 @@ export function Studio({ previous, previousBrief }) {
               event.currentTarget.parentElement.previousElementSibling.focus();
             }
           }}>
-            {node.options.map((option, i) => <button className="option" key={i} disabled={!!pending}
+            {node.options.map((option, i) => <button className={changing && pending.answer === option.name ? 'option updating' : 'option'} key={i} disabled={!!pending}
               aria-pressed={selected === option.name} onClick={() => select(node, option.name)}>
-              <span className="radio" /><span className="option-text"><strong>{option.name}</strong><small>{option.tradeoff}</small></span>
+              {changing && pending.answer === option.name ? <LoaderCircle aria-hidden="true" /> : <span className="radio" />}<span className="option-text"><strong>{option.name}</strong><small>{option.tradeoff}</small></span>
             </button>)}
           </div>
           <form key={node.answer} className="own-choice" onSubmit={event => {
@@ -166,6 +183,7 @@ export function Studio({ previous, previousBrief }) {
             <input name="custom" aria-label={'Custom answer for ' + node.question} placeholder="Your own option…" maxLength={400} disabled={!!pending} required />
             <button className="quiet" disabled={!!pending}>Try it</button>
           </form>
+          {changing && progress()}
           {!node.answer && <p><Sparkles /> {node.rationale}</p>}
           {node.answer && <button className="next" disabled={!!pending} onClick={() =>
             develop({ type: 'deepen', id: node.id, message: 'Find another decision under ' + node.question + ' → ' + selected })}>Explore further</button>}
@@ -177,7 +195,7 @@ export function Studio({ previous, previousBrief }) {
 
   return <>
     <header className="topbar"><span className="brand"><Workflow /> Purple</span>
-      <div className="toolbar">
+      <div className="toolbar"><Settings />
         {previous && <a className="quiet" href="#game">{previous}</a>}
         <a className="quiet" href="#little-worlds">Little Worlds</a>
         {current && <button className="quiet" disabled={!!pending} onClick={() => { setStarting(true); setMessage(''); setError(''); }}>New game</button>}
@@ -206,7 +224,7 @@ export function Studio({ previous, previousBrief }) {
             }} />
           <div className="plan-actions">
             <small>OpenAI receives your brief, game code, decisions and recent chat.</small>
-            {pending ? <button type="button" className="secondary" onClick={() => { request.current.abort(); finish(); }}>Stop</button>
+            {pending ? <button type="button" className="secondary" onClick={stop}>Stop</button>
               : <button className="primary" disabled={!message.trim()}><Send />{starting ? 'Start game' : 'Send'}</button>}
           </div>
         </form>
@@ -217,11 +235,7 @@ export function Studio({ previous, previousBrief }) {
           {prior && <a className="quiet" href="#plans">Previous graph</a>}
         </>}
         {error && <p role="alert">{error}</p>}
-        {pending && <div className="incoming" role="status">
-          <p><Sparkles /> {candidate ? 'Checking the first frame…' : preview?.building ? 'Building the game…' : 'Mapping decisions…'}</p>
-          <ul>{preview?.nodes.map((node, i) => <li key={i}><strong>{node.question}</strong>
-            <ul>{node.options.map((name, j) => <li key={j}>{name}</li>)}</ul></li>)}</ul>
-        </div>}
+        {pending && !pending.id && progress()}
         {current && <>
           <div className="plan-actions">
             <button className="quiet" disabled={!!pending || !past.length} onClick={() => {
@@ -235,7 +249,9 @@ export function Studio({ previous, previousBrief }) {
         </>}
       </section>
       {(!starting || pending) && <section className="preview panel">
-        <h2>Live preview</h2>
+        <div className="panel-heading"><h2>Live preview</h2>
+          {pending && <small className="revision-line"><LoaderCircle aria-hidden="true" /> {stage}</small>}
+        </div>
         {view ? <Player key={view.history.length} game={view} result={state => {
           if (state === 'ready' && candidate) accept(candidate);
           if (state === 'failed') {

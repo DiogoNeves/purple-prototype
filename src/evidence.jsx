@@ -1,9 +1,9 @@
+import { aiFetch } from './ai';
 import { useEffect, useRef, useState } from 'react';
 import { FlaskConical, Sparkles } from 'lucide-react';
 import { compareOptions, verdict } from './analysis';
 
 export function Evidence({ item, answers, additions, risk, ask, selected, onRecord }) {
-  const localReview = import.meta.env.DEV && ['localhost', '127.0.0.1'].includes(location.hostname);
   const [results, setResults] = useState(null);
   const [reply, setReply] = useState('');
   const [busy, setBusy] = useState(false);
@@ -14,26 +14,26 @@ export function Evidence({ item, answers, additions, risk, ask, selected, onReco
     const comparison = compareOptions(item, answers, additions);
     setResults(comparison);
     onRecord(comparison);
-    if (!ask || !localReview) return;
+    if (!ask) return;
     setReply('');
     setBusy(true);
     request.current = new AbortController();
     try {
-      const response = await fetch('/api/review', {
+      const response = await aiFetch({
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         signal: request.current.signal,
         body: JSON.stringify({ question: item.prompt, options: item.options, proposed: item.options[selected]?.name, risk, comparison }),
       });
-      if (response.status === 401) return setReply('OpenAI rejected the key. On macOS, run npm run key:setup in Terminal and paste the full key. Otherwise, update OPENAI_API_KEY on the server.');
+      if (response.status === 401) return setReply('OpenAI rejected the key. Check Settings or run npm run key:setup locally.');
       if (response.status === 402) return setReply('OpenAI has no API credit available for this key. Local results are below.');
       if (response.status === 429) return setReply('Local review budget reached. You can still run experiments.');
       if (response.status === 413) return setReply('This comparison is too large for the review budget.');
-      if (response.status === 503) return setReply('Key unavailable. On macOS run npm run key:setup in Terminal and allow Keychain access, or configure OPENAI_API_KEY on the server.');
+      if (response.status === 503) return setReply('Key unavailable. Add a key in Settings or allow Keychain access.');
       if (!response.ok) throw new Error();
       const result = await response.json();
       setReply(result.model + '\n\n' + result.text);
-    } catch {
-      setReply('OpenAI could not complete this review. The local results are below.');
+    } catch (error) {
+      setReply(error.message);
     } finally {
       setBusy(false);
     }
@@ -42,10 +42,9 @@ export function Evidence({ item, answers, additions, risk, ask, selected, onReco
   const methods = [...new Set(results?.map(row => row.method).filter(Boolean))];
   return <>
     <p className="prompt">{item.prompt}</p>
-    {ask && !localReview && <p>AI review requires the local Purple server. You can run the comparison here.</p>}
-    {ask && localReview && <p>Send the options, reversal risk and local test results to OpenAI for a challenge to the proposed approach.</p>}
+    {ask && <p>Send the options, reversal risk and local test results to OpenAI for a challenge to the proposed approach.</p>}
     <button className="secondary" disabled={busy} onClick={run}>
-      {ask && localReview ? <Sparkles /> : <FlaskConical />}{busy ? 'Reviewing…' : ask && localReview ? 'Challenge these options' : 'Run experiment'}
+      {ask ? <Sparkles /> : <FlaskConical />}{busy ? 'Reviewing…' : ask ? 'Challenge these options' : 'Run experiment'}
     </button>
     {reply && <p role="status" className="review-reply">{reply}</p>}
     {results && <div className="evidence" aria-live="polite">

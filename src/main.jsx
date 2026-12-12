@@ -1,3 +1,4 @@
+import { Settings } from './settings';
 import '@fontsource/crimson-pro/latin-600.css';
 import './style.css';
 import { BrowserOutput, GameChat, GameHome, gameKey } from './game-chat';
@@ -16,7 +17,6 @@ import { Evidence } from './evidence';
 import { downloadGame } from './download';
 import cover from './little-worlds.jpg';
 
-const planning = import.meta.env.DEV && ['localhost', '127.0.0.1'].includes(location.hostname);
 const Game = lazy(() => import('./game'));
 const gameplay = { id: 'gameplay', title: 'Gameplay' };
 const sections = [gameplay];
@@ -629,8 +629,8 @@ function App({ storageKey }) {
 
   return <>
     <header className="topbar">
-      <div className="breadcrumbs">{planning ? <a className="brand" href="#new-game"><Workflow /> Projects</a> : <span className="brand"><Workflow /> Decisions</span>}<span className="slash">/</span><span>{name}</span></div>
-      <div className="toolbar">
+      <div className="breadcrumbs"><a className="brand" href="#new-game"><Workflow /> Projects</a><span className="slash">/</span><span>{name}</span></div>
+      <div className="toolbar"><Settings />
         <button className="quiet" aria-label="Notebook" onClick={() => setNotebook(true)}><BookOpen /><span>Notebook</span></button>
         <button className="primary compile" title="Build and play the current decisions" onClick={compile}><Hammer /> Compile</button>
       </div>
@@ -663,12 +663,12 @@ function App({ storageKey }) {
             {zoomedQuestion && <p>{zoomedQuestion.prompt}</p>}
           </div>
         </div>
-        {planning && <>
+        <>
           <GameChat initial={false} current={previewChoices} history={history} additions={additions}
             onStream={setStream} onDone={applyChat} />
           {undo && drafts === undo.after && !stream &&
             <button className="quiet" onClick={() => { setDrafts(undo.before); setUndo(null); setHistory(items => [...items, { message: 'Undo', reply: 'Restored the previous settings.', changes: [] }]); }}><Undo2 /> Undo chat changes</button>}
-        </>}
+        </>
         <div inert={!!stream}>
         <fieldset className="aspect-switch">
           <legend className="visually-hidden">Aspect</legend>
@@ -753,8 +753,8 @@ function App({ storageKey }) {
 
 const root = createRoot(document.getElementById('root'));
 function renderProject() {
-  const demo = !planning || location.hash === '#little-worlds';
-  const savedGame = planning && readProject(gameKey);
+  const demo = location.hash === '#little-worlds';
+  const savedGame = readProject(gameKey);
   const previous = savedGame.name;
   document.title = demo ? 'Purple — Little Worlds' : 'Purple — Browser games';
   if (demo) root.render(<App key={demoKey} storageKey={demoKey} />);

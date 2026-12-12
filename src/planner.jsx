@@ -1,3 +1,5 @@
+import { aiFetch } from './ai';
+import { Settings } from './settings';
 import { readPlan } from './plan-stream';
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, Download, Plus, Sparkles, Workflow } from 'lucide-react';
@@ -77,7 +79,7 @@ export function Planner() {
     setBusy(node?.branch ?? 'project');
     setError('');
     try {
-      const response = await fetch('/api/review', {
+      const response = await aiFetch({
         signal: request.current.signal, method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ kind: 'plan', brief: node ? plan.brief : brief.trim(), path: node?.steps ?? [] }),
       });
@@ -151,7 +153,7 @@ export function Planner() {
   return <>
     <header className="topbar">
       <span className="brand"><Workflow /> Purple</span>
-      <div className="toolbar">
+      <div className="toolbar"><Settings />
         {!start && <button className="quiet" disabled={!!busy} onClick={() => { setError(''); setStart(true); }}><Plus /> New project</button>}
         <a className="quiet" href="#little-worlds">Little Worlds</a>
       </div>

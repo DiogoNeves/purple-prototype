@@ -185,3 +185,11 @@ This reuses the platformer and isometric runtimes, including keyboard controls, 
 The preset catalogue restricted every game to two genres. New local projects start from a brief and generate a playable first version before requiring answers. Each explicit answer can introduce child questions. Keep answers keyed to their parent branch. Let chat revise multiple parts of the game. Ask before applying incidental changes to critical choices. Preserve the previous preset project separately.
 
 Terra returns JavaScript modules for a fixed canvas, keyboard and pointer interface. Revisions replace modules by ID. Run source in a dedicated worker inside an opaque sandboxed iframe, block network requests through the player policy and terminate stalled frames. Check the first frame before saving a generated revision. This checks startup only. Mechanics, playability and branch consistency still need testing. Generation takes longer than selecting a preset, resets play state on code changes and is limited by the per-request context and shared trial budget.
+
+## 0023 — Separate visitor keys from development credentials
+
+**Accepted · 2026-12-12**
+
+The production application calls OpenAI directly with the visitor’s own key. Only loopback development builds can use the local server key. A saved browser credential overrides the local server and fails closed when locked. Keep credentials outside project records, generated players, prompts and exports.
+
+Encrypt browser keys with AES-GCM and a passphrase-derived key. Store the encrypted value locally and keep unlocked credentials in tab memory. Same-origin code, extensions and compromised devices remain risks. Use Keychain for local development. Scan staged files locally, Git history in CI and public output during builds.

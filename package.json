@@ -8,7 +8,7 @@
   "scripts": {
     "key:setup": "/usr/bin/swift -suppress-warnings scripts/setup-key.swift",
     "dev": "vite --host 0.0.0.0 --port 4173 --strictPort",
-    "build": "vite build",
+    "build": "vite build && node scripts/check-secrets.mjs --dist",
     "preview": "vite preview --host 0.0.0.0 --port 4173 --strictPort",
     "capture": "node scripts/capture.mjs"
   },
