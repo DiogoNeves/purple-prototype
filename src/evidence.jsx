@@ -24,6 +24,7 @@ export function Evidence({ item, answers, additions, risk, ask, selected, onReco
         signal: request.current.signal,
         body: JSON.stringify({ question: item.prompt, options: item.options, proposed: item.options[selected]?.name, risk, comparison }),
       });
+      if (response.status === 401) return setReply('OpenAI rejected the key. On macOS, run npm run key:setup in Terminal and paste the full key. Otherwise, update OPENAI_API_KEY on the server.');
       if (response.status === 402) return setReply('OpenAI has no API credit available for this key. Local results are below.');
       if (response.status === 429) return setReply('Local review budget reached. You can still run experiments.');
       if (response.status === 413) return setReply('This comparison is too large for the review budget.');

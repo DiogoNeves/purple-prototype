@@ -76,6 +76,7 @@ export function reviewPlugin() {
             }),
           });
           if (!upstream.ok) {
+            if (upstream.status === 401) return res.writeHead(401).end();
             const { error } = await upstream.json();
             const exhausted = error?.code === 'credit_balance_exhausted' || error?.type === 'insufficient_quota';
             return res.writeHead(exhausted ? 402 : 502).end();

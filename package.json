@@ -6,7 +6,7 @@
   "license": "MIT",
   "engines": { "node": "^22.12.0 || >=24.0.0" },
   "scripts": {
-    "key:setup": "/usr/bin/security add-generic-password -U -a purple -s Purple.OpenAI -T \"\" -w",
+    "key:setup": "/usr/bin/swift -suppress-warnings scripts/setup-key.swift",
     "dev": "vite --host 0.0.0.0 --port 4173 --strictPort",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0 --port 4173 --strictPort",
