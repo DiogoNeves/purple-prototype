@@ -38,6 +38,7 @@ try {
     });
     const page = await context.newPage();
     const video = page.video();
+    page.on('dialog', dialog => dialog.accept());
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await open(page);
@@ -52,7 +53,6 @@ try {
     await toolButton(page, 'Game type', 'Trade-offs').click();
     assert.equal(await compare(page).locator('[aria-pressed=true]').count(), 0);
     await compare(page).getByRole('button', { name: /Side-view platformer/ }).click();
-    await page.getByText('Updating Little Worlds…').waitFor();
     await page.getByRole('button', { name: 'Choose option', exact: true }).click();
     await page.getByRole('button', { name: 'Close details' }).click();
     const gameType = choiceRow(page, 'Game type');
@@ -125,7 +125,6 @@ try {
     await toolButton(page, 'Game type', 'Trade-offs').click();
     await compare(page).getByRole('button', { name: /Isometric adventure/ }).click();
     await page.getByRole('button', { name: 'Close details' }).click();
-    await page.getByText('Updating Little Worlds…').waitFor({ state: 'detached' });
     await page.getByRole('button', { name: 'Next question' }).press('Enter');
     assert.equal(await focusIsOn(choiceRow(page, 'Island layout')), true);
     await choiceRow(page, 'Movement').click();
@@ -139,6 +138,10 @@ try {
     await compare(page).getByRole('button', { name: /River crossing/ }).click();
     const mapFollowUps = page.getByRole('list', { name: 'Island layout follow-ups' });
     await choiceRow(mapFollowUps, 'Bridge width').waitFor();
+    await toolButton(page, 'Bridge width', 'Experiment').click();
+    await page.getByRole('button', { name: 'Run experiment' }).click();
+    await page.getByText('Wide bridge had the lowest failure rate in this test.').waitFor();
+    await page.locator('.evidence').getByText(/Counterexample/).waitFor();
     await toolButton(page, 'Bridge width', 'Trade-offs').click();
     await compare(page).getByRole('button', { name: /Narrow bridge/ }).click();
     await page.getByText('Also chooses Isometric adventure and River crossing.').waitFor();
@@ -179,6 +182,7 @@ try {
     const dialog = page.getByRole('dialog');
     await dialog.getByText(/Chosen option: Find the three gems/).waitFor();
     await dialog.getByText(/Chosen option: Narrow bridge/).waitFor();
+    await dialog.getByText(/Experiment — Bridge width/).waitFor();
     const downloadEvent = page.waitForEvent('download');
     await dialog.getByRole('button', { name: 'Download Markdown' }).click();
     const download = await downloadEvent;
@@ -229,7 +233,6 @@ try {
     await page.getByRole('heading', { name: 'Island layout', exact: true }).waitFor();
     assert.equal(await choiceRow(page, 'Trail visibility').count(), 0);
     assert.equal(await choiceRow(page, 'Quest').count(), 0);
-    await page.getByText('Updating Little Worlds…').waitFor({ state: 'detached' });
     await page.getByRole('button', { name: 'Next question' }).press('Enter');
     await page.getByText('No open questions in this view.').waitFor();
     await choose(page, 'Tree collision', /Trunk only/);
@@ -410,6 +413,7 @@ try {
 
     const phone = await browser.newContext({ ...devices['iPhone 13'], reducedMotion: 'reduce' });
     const mobile = await phone.newPage();
+    mobile.on('dialog', dialog => dialog.accept());
     await open(mobile);
     const noOverflow = () => mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
     assert.equal(await noOverflow(), true);

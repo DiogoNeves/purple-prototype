@@ -153,3 +153,11 @@ The bulk controls from 0016 appear on the left guide of an expanded branch. They
 **Accepted · 2026-12-11**
 
 Clicking or tapping anywhere along the guide expands the descendants. Clicking it again when they are all expanded collapses them. The parent stays open and its explicit expand and collapse controls remain available beside the guide.
+
+## 0019 — Compile the active game and test its assumptions
+
+**Accepted · 2026-12-12**
+
+Little Worlds compiles decisions locally into the running preview. Package the resolved rules with the same player for a standalone HTML download. The compiler supports the two game runtimes and their defined options. This keeps local builds reproducible and limits the designs the compiler can express.
+
+Run deterministic jump and connectivity experiments against alternative branches. Record the inputs and failure examples in the Notebook. Show ties and incomparable tests explicitly. Ask for human approval when an option has high reversal cost or displaces existing choices. An optional loopback-only OpenAI reviewer can challenge the results on request. Its suggestions have no authority to change the project.

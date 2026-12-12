@@ -8,6 +8,9 @@ import {
 } from 'lucide-react';
 import { aspects, buildProject, demoMechanic, exampleGames, snapshotBuild, matchesAspect, notebookText, resolveBuild } from './decisions';
 import { gate, gateTiles, size, start } from './island';
+import { compileProject, reviewRisk, verdict } from './analysis';
+import { Evidence } from './evidence';
+import { downloadGame } from './download';
 import cover from './little-worlds.jpg';
 
 const Game = lazy(() => import('./game'));
@@ -132,9 +135,17 @@ function AddOptionForm({ item, onAdd, onClose }) {
   </form>;
 }
 
-function Notebook({ questions, choices, answers, onClose }) {
+function Notebook({ questions, choices, answers, experiments, onClose }) {
   const dialog = useRef(null);
-  const markdown = notebookText(questions, choices, answers);
+  const evidence = experiments.map(({ title, results, context }) => {
+    const rows = results.map(row => {
+      const score = row.trials ? row.failed + ' failures in ' + row.trials + ' checks' : 'No gameplay checks';
+      return '- ' + row.name + ' — ' + score + (row.counterexample ? ' (' + row.counterexample + ')' : '');
+    });
+    const methods = [...new Set(results.map(row => row.method).filter(Boolean))];
+    return ['## Experiment — ' + title, context, ...methods, verdict(results), ...rows].join('\n');
+  });
+  const markdown = [notebookText(questions, choices, answers), ...evidence].join('\n\n');
   useEffect(() => { dialog.current.showModal(); }, []);
   function download() {
     const url = URL.createObjectURL(new Blob([markdown], { type: 'text/markdown' }));
@@ -152,12 +163,23 @@ function Notebook({ questions, choices, answers, onClose }) {
 }
 
 function CompiledGame({ release, onClose }) {
+  const [download, setDownload] = useState('');
+  async function exportGame() {
+    setDownload('Preparing…');
+    try {
+      await downloadGame(release.recipes);
+      setDownload('');
+    } catch {
+      setDownload('Download failed. Try again');
+    }
+  }
   const dialog = useRef(null);
   useEffect(() => { dialog.current.showModal(); }, []);
   return <dialog ref={dialog} aria-labelledby="build-title" className="compiled-game" onClose={onClose}>
     <header><h2 id="build-title">{release.name ?? 'Compiled game'}</h2><button className="quiet" onClick={() => dialog.current.close()}>Return to decisions</button></header>
     {release.description && <p>{release.description}</p>}
     <Suspense fallback={<p role="status">Loading game…</p>}><Game decisions={release.recipes} initialLevel={1} /></Suspense>
+    <button className="secondary" disabled={download === 'Preparing…'} onClick={exportGame}>{download || 'Download playable HTML'}</button>
     {release.decisions && <details className="build-decisions"><summary>Build decisions</summary>
       <dl>{release.decisions.map(({ id, title, answer }) => <div key={id}><dt>{title}</dt><dd>{answer}</dd></div>)}</dl>
     </details>}
@@ -188,25 +210,26 @@ function App() {
   const [additions, setAdditions] = useState(saved.additions ?? {});
   const [editing, setEditing] = useState(false);
   const [lastEdit, setLastEdit] = useState('');
-  const [pending, setPending] = useState(null);
   const [drafts, setDrafts] = useState({});
   const [tool, setTool] = useState(null);
   const [release, setRelease] = useState(saved.release ?? null);
   const [playing, setPlaying] = useState(null);
+  const [experiments, setExperiments] = useState(saved.experiments ?? []);
   const [notebook, setNotebook] = useState(false);
-  const [run, setRun] = useState(0);
   const [status, setStatus] = useState('');
-  const [aiReplies, setAiReplies] = useState({});
   const preview = useRef(null);
   const lastOutlineControl = useRef(null);
   const activeTool = useRef(null);
   const pendingFocus = useRef(null);
   const { questions: chosenQuestions, choices } = useMemo(() => buildProject(answers, additions), [answers, additions]);
-  const { questions, choices: previewChoices } = buildProject({ ...answers, ...drafts }, additions);
+  const trialAnswers = { ...answers, ...drafts };
+  const project = compileProject(trialAnswers, additions);
+  const { questions, choices: previewChoices } = project;
+  const riskFor = item => reviewRisk(item, project, { choices }, additions);
   const visibleQuestions = questions.filter(item => inAspect(item, aspect, questions));
 
   const hasActiveDrafts = questions.some(item => Object.hasOwn(drafts, item.id));
-  const recipeKey = JSON.stringify(resolveBuild(questions, previewChoices));
+  const recipeKey = JSON.stringify(project.recipes);
   const recipes = useMemo(() => JSON.parse(recipeKey), [recipeKey]);
   const levelEdit = /^(exit|quest|hazard|gem-order)-(\d+)$/.exec(lastEdit);
   let previewLevel = 1;
@@ -237,11 +260,11 @@ function App() {
 
   useEffect(() => {
     try {
-      localStorage.setItem(storageKey, JSON.stringify({ version: 2, choices: answers, additions, release }));
+      localStorage.setItem(storageKey, JSON.stringify({ version: 2, choices: answers, additions, release, experiments }));
     } catch {
       // The current project can still be played when browser storage is unavailable.
     }
-  }, [answers, additions, release]);
+  }, [answers, additions, release, experiments]);
 
   function addChoice(item, option) {
     pendingFocus.current = `${item.id}-option-${item.options.length}`;
@@ -279,31 +302,24 @@ function App() {
   }
 
   function updateDraft(id, index) {
-    setPending(previous => {
+    setDrafts(previous => {
       const next = { ...previous };
-      delete next[id];
-      next[id] = index;
+      const item = questions.find(question => question.id === id);
+      if (index === (answers[id] ?? item.defaultIndex)) delete next[id];
+      else next[id] = index;
       return next;
     });
+    setLastEdit(id);
     setStatus('');
   }
 
-  useEffect(() => {
-    if (!pending) return;
-    const timer = setTimeout(() => {
-      setDrafts(previous => {
-        const next = { ...previous, ...pending };
-        const active = buildProject({ ...answers, ...next }, additions);
-        for (const item of active.questions) {
-          if (next[item.id] === (answers[item.id] ?? item.defaultIndex)) delete next[item.id];
-        }
-        return next;
-      });
-      setLastEdit(Object.keys(pending).at(-1));
-      setPending(null);
-    }, window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 850);
-    return () => clearTimeout(timer);
-  }, [pending, answers, additions]);
+  function approve(items) {
+    const concerns = items.flatMap(item => {
+      const risk = riskFor(item);
+      return risk ? [item.title + ' → ' + item.options[previewChoices[item.id]].name + '\n' + risk] : [];
+    });
+    return !concerns.length || window.confirm('Approve these consequential changes?\n\n' + concerns.join('\n\n'));
+  }
 
   function draftedAncestors(item) {
     return ancestorsOf(item, questions).filter(parent => Object.hasOwn(drafts, parent.id));
@@ -311,6 +327,7 @@ function App() {
 
   function setChoice(item, selected) {
     const parents = draftedAncestors(item);
+    if (!approve([...parents, item])) return;
     const confirmed = Object.fromEntries(parents.map(parent => [parent.id, drafts[parent.id]]));
     confirmed[item.id] = selected;
     setChoices(previous => ({ ...previous, ...confirmed }));
@@ -333,17 +350,9 @@ function App() {
       setTool(null);
       setEditing(false);
     }
-    setPending(null);
     setLastEdit('');
     setDrafts({});
     setStatus('');
-  }
-
-  function restartPreview() {
-    setRun(previous => previous + 1);
-    if (window.matchMedia('(max-width: 760px)').matches) {
-      requestAnimationFrame(() => preview.current?.focus());
-    }
   }
 
   function returnToOutline() {
@@ -381,25 +390,16 @@ function App() {
   }
 
   function compile() {
-    const trials = { ...drafts, ...pending };
-    const project = buildProject({ ...answers, ...trials }, additions);
-    const missing = project.questions.filter(item => project.choices[item.id] === undefined);
-    setPending(null);
+    const { missing } = project;
     if (missing.length) {
-      if (pending) {
-        for (const item of project.questions) {
-          if (trials[item.id] === (answers[item.id] ?? item.defaultIndex)) delete trials[item.id];
-        }
-        setDrafts(trials);
-        setLastEdit(Object.keys(pending).at(-1));
-      }
       revealQuestion(missing[0], project.questions);
       setStatus(`Choose ${listFormat.format(missing.map(item => item.title))} to compile this game.`);
       return;
     }
+    if (!approve(questions.filter(item => Object.hasOwn(drafts, item.id)))) return;
     const accepted = { ...answers };
     for (const item of project.questions) {
-      if (Object.hasOwn(trials, item.id)) accepted[item.id] = trials[item.id];
+      if (Object.hasOwn(drafts, item.id)) accepted[item.id] = drafts[item.id];
     }
     setChoices(accepted);
     setDrafts({});
@@ -483,7 +483,7 @@ function App() {
       } else if (!open) {
         inspect(item);
       } else if (!command) {
-        const selected = pending?.[item.id] ?? previewChoices[item.id] ?? 0;
+        const selected = previewChoices[item.id] ?? 0;
         document.getElementById(`${item.id}-option-${selected}`)?.focus();
       }
       return;
@@ -500,16 +500,20 @@ function App() {
     const isDraft = Object.hasOwn(drafts, item.id);
     const answer = item.options[previewChoices[item.id]];
     const chosen = answer && !isDraft;
-    const selected = pending?.[item.id] ?? previewChoices[item.id];
+    const selected = previewChoices[item.id];
     const option = item.options[selected ?? 0];
     const Arrow = open ? ChevronDown : ChevronRight;
     const cardId = `${item.id}-details`;
     const questionId = `${item.id}-question`;
     const optionsId = `${item.id}-options`;
-    const runExperiment = () => {
-      updateDraft(item.id, selected);
-      restartPreview();
-    };
+    function record(results) {
+      const context = questions.filter(question => question.id !== item.id)
+        .map(question => question.options[previewChoices[question.id]]?.name).filter(Boolean).join(' · ');
+      const entry = { title: item.title, context, results };
+      setExperiments(previous => [entry, ...previous.filter(old =>
+        old.title !== entry.title || old.context !== context)].slice(0, 20));
+    }
+    const risk = isDraft ? riskFor(item) : '';
     const parentTrials = active === 'Trade-offs'
       ? draftedAncestors(item).map(parent => parent.options[drafts[parent.id]].name)
       : [];
@@ -553,10 +557,11 @@ function App() {
         {open && followUps.length > 0 && <BranchActions title={item.title} onFold={collapse =>
           setBranchFolded(descendants(), collapse, item.id)} />}
       </div>
-      {pending && Object.hasOwn(pending, item.id) && <div className="working" role="status"><Sparkles /> Updating Little Worlds…</div>}
+
       {open && active !== 'Trade-offs' && <div className="nested" id={optionsId}>
         {followUps.length > 0 && <BranchGuide title={item.title} onToggle={toggleGuide} />}
         <div className="question-meta"><span>{item.stage}</span>{item.critical && !chosen && <span>Critical</span>}</div>
+        {risk && !active && <p className="status">Review before choosing · {risk}</p>}
         {status && !active && item.id === focused && <p className="status" role="status">{status}</p>}
         <OptionList question={item} selected={selected} onSelect={index => updateDraft(item.id, index)} />
       </div>}
@@ -565,6 +570,7 @@ function App() {
           <h2 id={`${cardId}-title`}>{active}</h2>
           <button className="icon-button" aria-label="Close details" onClick={dismissTool}><X /></button>
         </div>
+        {risk && <p className="status">Review before choosing · {risk}</p>}
         {active === 'Trade-offs' && <>
           <p className="prompt">{item.prompt}</p>
           <OptionList details question={item} selected={selected} onSelect={index => updateDraft(item.id, index)} />
@@ -581,19 +587,13 @@ function App() {
           </dl>}
           {parentTrials.length > 0 && <p className="prompt">Also chooses {listFormat.format(parentTrials)}.</p>}
           <div className="actions">
-            <button className="primary" disabled={!!pending || selected === undefined} onClick={() => setChoice(item, selected)}><Check /> Choose option</button>
-            <button className="secondary" disabled={!!pending || selected === undefined} onClick={runExperiment}><FlaskConical /> Run experiment</button>
+            <button className="primary" disabled={selected === undefined} onClick={() => setChoice(item, selected)}><Check /> Choose option</button>
+            <button className="secondary" disabled={selected === undefined} onClick={() => toggleTool(item, 'Experiment', true)}><FlaskConical /> Compare in experiment</button>
           </div>
         </>}
-        {active === 'Experiment' && <>
-          <p className="prompt">{selected === undefined ? 'Select an option to try it in Little Worlds.' : `Try ${option.name} in Little Worlds.`}</p>
-          <button className="secondary" disabled={!!pending || selected === undefined} onClick={runExperiment}><FlaskConical /> Run experiment</button>
-        </>}
-        {active === 'Ask AI' && <>
-          <p className="prompt">Sample AI response for {item.title.toLowerCase()}.</p>
-          <button className="secondary" disabled={selected === undefined} onClick={() => setAiReplies(previous => ({ ...previous, [item.id]: selected }))}><Sparkles /> What should I test first?</button>
-          {selected !== undefined && aiReplies[item.id] === selected && <p className="status" role="status">Try {option.name.toLowerCase()}. {option.gains} Watch for this trade-off: {option.costs}</p>}
-        </>}
+        {(active === 'Experiment' || active === 'Ask AI') &&
+          <Evidence key={JSON.stringify([active, trialAnswers, additions])} item={item}
+            answers={trialAnswers} additions={additions} risk={risk} selected={selected} onRecord={record} ask={active === 'Ask AI'} />}
         {status && <p className="status" role="status">{status}</p>}
       </section>}
       {followUps.length > 0 && <ul hidden={!open} id={`${item.id}-children`} className="decision-branch follow-ups" aria-label={`${item.title} follow-ups`} role="list">
@@ -683,7 +683,7 @@ function App() {
             </li>;
           })}
         </ul>
-        <button className="next" disabled={!!pending} onClick={nextQuestion}><Plus /> Next question</button>
+        <button className="next" onClick={nextQuestion}><Plus /> Next question</button>
         {!tool && (!question || (folded[focused] ?? !visibleQuestions.some(item => item.parent === focused))) && status && <p className="status" role="status">{status}</p>}
       </section>
 
@@ -706,7 +706,7 @@ function App() {
         {previewChoices['game-type'] === undefined
           ? <div className="empty-game">Choose a game type to start building.</div>
           : <Suspense fallback={<p role="status">Loading game…</p>}>
-            <Game key={`${run}:${previewLevel}:${recipeKey}`} decisions={recipes} initialLevel={previewLevel} />
+            <Game key={`${previewLevel}:${recipeKey}`} decisions={recipes} initialLevel={previewLevel} />
           </Suspense>}
         <details className="examples"><summary>Playable examples</summary>
           {exampleGames.map(game => <button key={game.name} className="secondary" onClick={() => setPlaying(game)}>{game.name}</button>)}
@@ -714,7 +714,7 @@ function App() {
       </section>
     </main>
     {playing && <CompiledGame release={playing} onClose={() => setPlaying(null)} />}
-    {notebook && <Notebook questions={chosenQuestions} choices={choices} answers={answers} onClose={() => setNotebook(false)} />}
+    {notebook && <Notebook experiments={experiments} questions={chosenQuestions} choices={choices} answers={answers} onClose={() => setNotebook(false)} />}
   </>;
 }
 

@@ -66,7 +66,6 @@ h1, h2 { margin: 0; font: 600 2.35rem/1 "Crimson Pro", Georgia, serif; letter-sp
   padding: 0; color: var(--muted); border-radius: 8px;
 }
 .branch-actions .icon-button:hover { background: var(--selected); }
-.node-header:has(.branch-actions) ~ .working { padding-inline-start: 38px; }
 .node-header:has(.branch-actions) ~ .decision-card { margin-inline-start: 38px; }
 .nested:has(> .branch-guide), .decision-branch:has(> .branch-guide) { position: relative; }
 .branch-guide { position: absolute; inset-block: 0; inset-inline-start: calc(-8px - var(--branch-guide-width) / 2); width: 16px; }
@@ -237,15 +236,12 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--s
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .empty-game { display: grid; place-items: center; aspect-ratio: 16/10; border-radius: 13px; background: var(--selected); color: var(--muted); text-align: center; padding: 1rem; }
-.working, .level-title { color: var(--purple); font-size: .9rem; }
-.working { display: flex; align-items: center; gap: .45rem; margin-bottom: .5rem; }
+.level-title { color: var(--purple); font-size: .9rem; }
 .pocket canvas { filter: grayscale(1) sepia(.95) hue-rotate(26deg) saturate(1.35) contrast(1.25); }
 .decision-branch .follow-ups .follow-ups .follow-ups { margin-left: 0; padding-left: 0; border-left: 0; }
 @media (prefers-reduced-motion: no-preference) {
   .decision-row, .game-surface canvas { animation: appear .4s ease-out both; }
-  .working svg { animation: pulse .8s ease-in-out infinite alternate; }
   @keyframes appear { from { opacity: .15; transform: translateY(4px); } }
-  @keyframes pulse { to { opacity: .35; } }
 }
 
 .gate-map { border: 0; padding: 0; margin: 0; }
@@ -271,3 +267,9 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--s
 .build-decisions dl { display: grid; gap: 6px; }
 .build-decisions dl div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .build-decisions dd { margin: 0; color: var(--muted); }
+
+.evidence, .review-reply { font-size: .95rem; line-height: 1.5; overflow-wrap: anywhere; }
+.review-reply { white-space: pre-line; }
+.evidence > div { padding: .8em 0; border-top: 1px solid var(--border); }
+.evidence > div p { margin: .25em 0; color: var(--muted); }
+.compiled-game > .secondary { margin-top: 1em; }

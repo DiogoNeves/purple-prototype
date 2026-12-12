@@ -4,11 +4,8 @@ import * as THREE from 'three';
 import { platformerArt } from './platformer-art';
 import { playAdventure } from './adventure';
 
-const routes = [
-  [[-4, -1.2, 3], [-1.5, -0.6, 1.5], [0.7, 0, 1.45], [3.15, 0.65, 2]],
-  [[-4, -1.2, 3], [-0.8, -0.75, 1.65], [2.95, -0.15, 2.15]],
-  [[-4, -1.2, 3], [-1.8, -0.4, 1.2], [0.1, 0.45, 1.15], [2.4, 1.35, 1.6]],
-];
+import { routes, stepJump, runSpeed, jumpSpeed, dashLength } from './physics';
+
 const platformerKeys = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'jump', ' ': 'jump', Shift: 'dash' };
 const adventureKeys = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Shift: 'sprint' };
 const heldActions = new Set(['left', 'right', 'up', 'down', 'sprint']);
@@ -82,32 +79,25 @@ export default function Game({ decisions, initialLevel }) {
       const controls = input.current;
       const move = Number(controls.has('right')) - Number(controls.has('left'));
       if (!finished) {
-        x += move * 4.8 * dt;
+        x += move * runSpeed * dt;
         if (controls.delete('jump') && (grounded || airJumpAvailable)) {
-          dy = 6.6;
+          dy = jumpSpeed;
           if (!grounded) airJumpAvailable = false;
           grounded = false;
         }
         if (controls.delete('dash') && canDash && dashAvailable && move) {
-          x += move * 0.9;
+          x += move * dashLength;
           dashAvailable = false;
         }
-        const previousY = y;
-        dy -= 12 * dt;
-        y += dy * dt;
-        grounded = false;
-        for (const [platformX, top, width] of layout) {
-          if (dy <= 0 && previousY >= top && y <= top && Math.abs(x - platformX) < width / 2 + 0.12) {
-            y = top;
-            dy = 0;
-            grounded = true;
-            dashAvailable = true;
-            airJumpAvailable = airJumpUnlocked;
-            if (useCheckpoint && top !== layout[0][1]) {
-              spawnX = platformX;
-              spawnY = top;
-            }
-            break;
+        const next = stepJump(layout, x, y, dy, dt);
+        y = next.y;
+        dy = next.velocity;
+        grounded = Boolean(next.platform);
+        if (grounded) {
+          dashAvailable = true;
+          airJumpAvailable = airJumpUnlocked;
+          if (useCheckpoint && next.platform !== layout[0]) {
+            [spawnX, spawnY] = next.platform;
           }
         }
         if (y < -3.4 || Math.abs(x) > 6.5) {
@@ -150,7 +140,7 @@ export default function Game({ decisions, initialLevel }) {
     }
 
     function resize() {
-      art.resize(container.clientWidth / container.clientHeight);
+      art.resize(container.clientWidth / container.clientHeight || 1.6);
     }
     const observer = new ResizeObserver(resize);
     observer.observe(container);

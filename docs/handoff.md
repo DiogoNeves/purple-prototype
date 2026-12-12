@@ -6,7 +6,7 @@ Read [AGENTS.md](../AGENTS.md), [the prototype goals](../PROTOTYPE.md), [the dec
 
 Little Worlds opens with Game type unanswered and the colour pixel art default selected. Try **Isometric adventure** under **Game type** to reveal its movement, island and quest questions. Answer the quest to design the next level or finish the adventure. Each new destination opens its own objective and hazard decisions. The outline and preview apply drafts together. Compile guides you to missing answers and saves a playable build once they are complete. Playable examples on the preview let you try two finished routes. Choosing a follow-up saves the draft answers above it in that branch. The phone layout stacks decisions and play and has a directional pad for the adventure. Click a bullet to zoom and use breadcrumbs to return. Escape returns from the preview to the last decision row.
 
-**Add an option** creates a named variant based on a working preset. The browser saves options and decisions locally and rebuilds the preview from them on reload. Notebook exports the active choices and Ask AI uses a scripted response.
+**Add an option** creates a named variant based on a working preset. The browser saves options and decisions locally and rebuilds the preview from them on reload. Notebook exports the active choices and experiment evidence. Compile can download a standalone HTML game. Ask AI uses the optional local OpenAI endpoint documented in PROTOTYPE.md.
 
 Use **All**, **Design**, and **Implementation** to change which questions are visible. Zoom into **Island layout** to see the same chosen layout alongside Trail visibility or Tree collision. Next question follows the active aspect.
 
