@@ -1,5 +1,6 @@
 import '@fontsource/crimson-pro/latin-600.css';
 import './style.css';
+import { BrowserOutput, GameChat, GameHome, gameKey } from './game-chat';
 import { Planner } from './planner';
 import { createRoot } from 'react-dom/client';
 import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -18,7 +19,7 @@ const planning = import.meta.env.DEV && ['localhost', '127.0.0.1'].includes(loca
 const Game = lazy(() => import('./game'));
 const gameplay = { id: 'gameplay', title: 'Gameplay' };
 const sections = [gameplay];
-const storageKey = 'purple-little-worlds-v1';
+const demoKey = 'purple-little-worlds-v1';
 const listFormat = new Intl.ListFormat('en-GB');
 const tools = [
   { label: 'Trade-offs', icon: Scale },
@@ -26,7 +27,7 @@ const tools = [
   { label: 'Ask AI', icon: Sparkles },
 ];
 
-function readProject() {
+function readProject(storageKey) {
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey)) ?? {};
     const answers = saved.choices ?? {};
@@ -110,7 +111,7 @@ function AddOptionForm({ item, onAdd, onClose }) {
   const [name, setName] = useState('');
   const [summary, setSummary] = useState('');
   const [base, setBase] = useState('0');
-  const presets = item.id === 'mechanic' ? [...item.options, demoMechanic] : item.options;
+  const presets = item.id === 'mechanic' && !item.options.some(option => option.name === demoMechanic.name) ? [...item.options, demoMechanic] : item.options;
   const preset = presets[Number(base)];
   const recipe = preset === demoMechanic ? 3 : preset.recipe ?? Number(base);
   const destination = item.id.startsWith('exit-') && recipe > 0;
@@ -137,7 +138,7 @@ function AddOptionForm({ item, onAdd, onClose }) {
   </form>;
 }
 
-function Notebook({ questions, choices, answers, experiments, onClose }) {
+function Notebook({ name, questions, choices, answers, experiments, onClose }) {
   const dialog = useRef(null);
   const evidence = experiments.map(({ title, results, context }) => {
     const rows = results.map(row => {
@@ -147,13 +148,13 @@ function Notebook({ questions, choices, answers, experiments, onClose }) {
     const methods = [...new Set(results.map(row => row.method).filter(Boolean))];
     return ['## Experiment — ' + title, context, ...methods, verdict(results), ...rows].join('\n');
   });
-  const markdown = [notebookText(questions, choices, answers), ...evidence].join('\n\n');
+  const markdown = [notebookText(questions, choices, answers, name), ...evidence].join('\n\n');
   useEffect(() => { dialog.current.showModal(); }, []);
   function download() {
     const url = URL.createObjectURL(new Blob([markdown], { type: 'text/markdown' }));
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'little-worlds.md';
+    link.download = name === 'Little Worlds' ? 'little-worlds.md' : 'decisions.md';
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
@@ -169,7 +170,7 @@ function CompiledGame({ release, onClose }) {
   async function exportGame() {
     setDownload('Preparing…');
     try {
-      await downloadGame(release.recipes);
+      await downloadGame(release.recipes, release.name);
       setDownload('');
     } catch {
       setDownload('Download failed. Try again');
@@ -202,8 +203,13 @@ function BranchGuide({ title, onToggle, listItem = false }) {
     : <span className="branch-guide">{control}</span>;
 }
 
-function App() {
-  const [saved] = useState(readProject);
+function App({ storageKey }) {
+  const [saved] = useState(() => readProject(storageKey));
+  const generated = storageKey === gameKey;
+  const name = saved.name || 'Little Worlds';
+  const [history, setHistory] = useState(saved.history ?? []);
+  const [stream, setStream] = useState(null);
+  const [undo, setUndo] = useState(null);
   const [focused, setFocused] = useState('game-type');
   const [zoom, setZoom] = useState(null);
   const [aspect, setAspect] = useState('all');
@@ -212,7 +218,7 @@ function App() {
   const [additions, setAdditions] = useState(saved.additions ?? {});
   const [editing, setEditing] = useState(false);
   const [lastEdit, setLastEdit] = useState('');
-  const [drafts, setDrafts] = useState({});
+  const [drafts, setDrafts] = useState(saved.drafts ?? {});
   const [tool, setTool] = useState(null);
   const [release, setRelease] = useState(saved.release ?? null);
   const [playing, setPlaying] = useState(null);
@@ -224,7 +230,7 @@ function App() {
   const activeTool = useRef(null);
   const pendingFocus = useRef(null);
   const { questions: chosenQuestions, choices } = useMemo(() => buildProject(answers, additions), [answers, additions]);
-  const trialAnswers = { ...answers, ...drafts };
+  const trialAnswers = { ...answers, ...drafts, ...stream };
   const project = compileProject(trialAnswers, additions);
   const { questions, choices: previewChoices } = project;
   const riskFor = item => reviewRisk(item, project, { choices }, additions);
@@ -262,11 +268,11 @@ function App() {
 
   useEffect(() => {
     try {
-      localStorage.setItem(storageKey, JSON.stringify({ version: 2, choices: answers, additions, release, experiments }));
+      localStorage.setItem(storageKey, JSON.stringify({ version: 2, choices: answers, additions, release, experiments, ...(generated && { name, history, drafts }) }));
     } catch {
       // The current project can still be played when browser storage is unavailable.
     }
-  }, [answers, additions, release, experiments]);
+  }, [answers, additions, release, experiments, history, drafts]);
 
   function addChoice(item, option) {
     pendingFocus.current = `${item.id}-option-${item.options.length}`;
@@ -406,7 +412,7 @@ function App() {
     setChoices(accepted);
     setDrafts({});
     setStatus('');
-    const build = snapshotBuild(project);
+    const build = { ...snapshotBuild(project), name };
     setRelease(build);
     setPlaying(build);
   }
@@ -566,6 +572,7 @@ function App() {
         {risk && !active && <p className="status">Review before choosing · {risk}</p>}
         {status && !active && item.id === focused && <p className="status" role="status">{status}</p>}
         <OptionList question={item} selected={selected} onSelect={index => updateDraft(item.id, index)} />
+        <button className="next" aria-label={`Add an option for ${item.title}`} onClick={() => { toggleTool(item, 'Trade-offs', false); setEditing(true); }}><Plus /> Add an option</button>
       </div>}
       {active && <section className="decision-card panel" id={cardId} aria-labelledby={`${cardId}-title`} tabIndex={-1}>
         <div className="panel-heading">
@@ -605,9 +612,23 @@ function App() {
     </li>;
   }
 
+  function applyChat(patch, title, turn) {
+    setHistory(previous => [...previous, turn]);
+    if (!Object.keys(patch).length) return;
+    const after = { ...drafts, ...patch };
+    setUndo({ before: drafts, after });
+    setDrafts(after);
+    setLastEdit('');
+    setZoom(null);
+    setAspect('all');
+    setFolded({});
+    setTool(null);
+    setEditing(false);
+  }
+
   return <>
     <header className="topbar">
-      <div className="breadcrumbs">{planning ? <a className="brand" href="#"><Workflow /> Projects</a> : <span className="brand"><Workflow /> Decisions</span>}<span className="slash">/</span><span>Little Worlds</span></div>
+      <div className="breadcrumbs">{planning ? <a className="brand" href="#new-game"><Workflow /> Projects</a> : <span className="brand"><Workflow /> Decisions</span>}<span className="slash">/</span><span>{name}</span></div>
       <div className="toolbar">
         <button className="quiet" aria-label="Notebook" onClick={() => setNotebook(true)}><BookOpen /><span>Notebook</span></button>
         <button className="primary compile" title="Build and play the current decisions" onClick={compile}><Hammer /> Compile</button>
@@ -626,7 +647,7 @@ function App() {
           if (!event.target.closest('.preview-link, .aspect-switch')) lastOutlineControl.current = event.target;
         }}>
         {zoom && <nav className="outline-path" aria-label="Outline breadcrumbs">
-          <button className="quiet" onClick={() => changeZoom(null, `${currentSection.id}-section`)}>Little Worlds</button>
+          <button className="quiet" onClick={() => changeZoom(null, `${currentSection.id}-section`)}>{name}</button>
           {breadcrumbs.map((item, index) => <span key={item.id} className="outline-crumb">
             <ChevronRight /><button className="quiet" onClick={() => {
               const child = breadcrumbs[index + 1] ?? zoomedQuestion;
@@ -635,12 +656,19 @@ function App() {
           </span>)}
         </nav>}
         <div className={zoom ? 'project zoomed-project' : 'project'}>
-          {!zoom && <img src={cover} alt="" width="136" height="132" />}
-          <div><h1 id="outline-title" tabIndex={-1}>{zoomedQuestion?.title ?? zoomedSection?.title ?? 'Little Worlds'}</h1>
-            {!zoom && <p>Build a small game, one decision at a time.</p>}
+          {!zoom && !generated && <img src={cover} alt="" width="136" height="132" />}
+          <div><h1 id="outline-title" tabIndex={-1}>{zoomedQuestion?.title ?? zoomedSection?.title ?? name}</h1>
+            {!zoom && !generated && <p>Build a small game, one decision at a time.</p>}
             {zoomedQuestion && <p>{zoomedQuestion.prompt}</p>}
           </div>
         </div>
+        {planning && <>
+          <GameChat initial={false} current={previewChoices} history={history} additions={additions}
+            onStream={setStream} onDone={applyChat} />
+          {undo && drafts === undo.after && !stream &&
+            <button className="quiet" onClick={() => { setDrafts(undo.before); setUndo(null); setHistory(items => [...items, { message: 'Undo', reply: 'Restored the previous settings.', changes: [] }]); }}><Undo2 /> Undo chat changes</button>}
+        </>}
+        <div inert={!!stream}>
         <fieldset className="aspect-switch">
           <legend className="visually-hidden">Aspect</legend>
           {aspects.map(({ id, title }) => <label key={id}>
@@ -648,7 +676,7 @@ function App() {
             <span>{title}</span>
           </label>)}
         </fieldset>
-        <a className="preview-link" href="#preview">Game preview <ChevronDown /></a>
+        <button className="quiet preview-link" onClick={() => preview.current?.focus()}>Game preview <ChevronDown /></button>
         <p id="outline-keys" className="visually-hidden">Use Up and Down to move through the outline, Right to expand and Left to collapse. Use Command or Alt plus period to zoom in.</p>
         <ul className="decision-list" role="list">
           {sections.filter(section => !zoom || section.id === currentSection.id).map(section => {
@@ -687,6 +715,7 @@ function App() {
         </ul>
         <button className="next" onClick={nextQuestion}><Plus /> Next question</button>
         {!tool && (!question || (folded[focused] ?? !visibleQuestions.some(item => item.parent === focused))) && status && <p className="status" role="status">{status}</p>}
+        </div>
       </section>
 
       <section id="preview" className="preview panel" aria-labelledby="preview-title" ref={preview} tabIndex={-1}
@@ -698,12 +727,13 @@ function App() {
         <div className="panel-heading"><h2 id="preview-title">Live preview</h2>
           {release && <button className="quiet" onClick={() => setPlaying(release)}>Play last build</button>}
         </div>
+        {generated && <BrowserOutput recipes={recipes} name={name} />}
         {hasActiveDrafts && <div className="preview-trial">
           <span role="status">Previewing drafts</span>
-          <button className="quiet" onClick={() => {
+          {(!generated || choices['game-type'] !== undefined) && <button className="quiet" disabled={!!stream} onClick={() => {
             useChosenDecisions();
             preview.current?.focus({ preventScroll: true });
-          }}>Use chosen decisions</button>
+          }}>Use chosen decisions</button>}
         </div>}
         {previewChoices['game-type'] === undefined
           ? <div className="empty-game">Choose a game type to start building.</div>
@@ -716,15 +746,19 @@ function App() {
       </section>
     </main>
     {playing && <CompiledGame release={playing} onClose={() => setPlaying(null)} />}
-    {notebook && <Notebook experiments={experiments} questions={chosenQuestions} choices={choices} answers={answers} onClose={() => setNotebook(false)} />}
+    {notebook && <Notebook name={name} experiments={experiments} questions={chosenQuestions} choices={choices} answers={answers} onClose={() => setNotebook(false)} />}
   </>;
 }
 
 const root = createRoot(document.getElementById('root'));
 function renderProject() {
   const demo = !planning || location.hash === '#little-worlds';
-  document.title = demo ? 'Purple — Little Worlds' : 'Purple — Decisions';
-  root.render(demo ? <App /> : <Planner />);
+  const previous = planning && readProject(gameKey).name;
+  document.title = demo ? 'Purple — Little Worlds' : 'Purple — Browser games';
+  if (demo) root.render(<App key={demoKey} storageKey={demoKey} />);
+  else if (location.hash === '#plans') root.render(<Planner />);
+  else if (previous && location.hash !== '#new-game') root.render(<App key={gameKey} storageKey={gameKey} />);
+  else root.render(<GameHome previous={previous} />);
 }
 window.addEventListener('hashchange', renderProject);
 renderProject();

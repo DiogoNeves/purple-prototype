@@ -96,7 +96,7 @@ try {
     await gameType.waitFor();
 
     await toolButton(page, 'Core mechanic', 'Trade-offs').press('Enter');
-    await page.getByRole('button', { name: 'Add an option' }).press('Enter');
+    await page.getByRole('button', { name: 'Add an option', exact: true }).press('Enter');
     await page.getByLabel('Option name').fill('Spring boots');
     await page.getByLabel('Notes').fill('A second jump with a new name.');
     await page.getByLabel('Playable preset').selectOption({ label: 'Double jump' });
@@ -247,7 +247,7 @@ try {
     await choose(page, 'Art style', /Pocket monochrome/);
     await page.locator('.pocket canvas').waitFor();
     await toolButton(page, 'Beyond level 1', 'Trade-offs').click();
-    await page.getByRole('button', { name: 'Add an option' }).click();
+    await page.getByRole('button', { name: 'Add an option', exact: true }).click();
     await page.getByLabel('Option name').fill('Glasswater Pass');
     await page.getByLabel('Playable preset').selectOption({ label: 'Frost pass' });
     await page.getByRole('radio', { name: 'Column 7, row 2', exact: true }).check();
@@ -460,7 +460,7 @@ try {
     await choose(mobile, 'Beyond level 1', /Frost pass/);
     await choose(mobile, 'Level 2 objective', /Reach the gate/);
     await toolButton(mobile, 'Beyond level 2', 'Trade-offs').tap();
-    await mobile.getByRole('button', { name: 'Add an option' }).tap();
+    await mobile.getByRole('button', { name: 'Add an option', exact: true }).tap();
     await mobile.getByLabel('Playable preset').selectOption({ label: 'Amber ruins' });
     await mobile.getByRole('radio', { name: 'Column 7, row 2', exact: true }).check();
     assert.equal(await noOverflow(), true);

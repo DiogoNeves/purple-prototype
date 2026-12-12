@@ -245,7 +245,7 @@ export function snapshotBuild({ questions, choices }) {
   };
 }
 
-export function notebookText(questions, choices, answers) {
+export function notebookText(questions, choices, answers, name = 'Little Worlds') {
   const entries = questions.map((question) => {
     const option = question.options[choices[question.id]];
     if (!option) return `## ${question.title}\n\nOpen. ${question.prompt}`;
@@ -253,7 +253,7 @@ export function notebookText(questions, choices, answers) {
     const label = answers[question.id] === undefined ? 'Default option' : 'Chosen option';
     return `## ${question.title}\n\n${label}: ${option.name}${exit}\n\n- Gains: ${option.gains}\n- Costs: ${option.costs}\n- Reversibility: ${option.undo}`;
   });
-  return ['# Little Worlds', ...entries].join('\n\n') + '\n';
+  return ['# ' + name, ...entries].join('\n\n') + '\n';
 }
 
 export const exampleGames = [

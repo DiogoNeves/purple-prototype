@@ -1,4 +1,4 @@
-import { planEvents, planRequest } from './planner.js';
+import { gameRequest, planEvents, planRequest } from './planner.js';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { mkdir, readdir, writeFile } from 'node:fs/promises';
@@ -62,10 +62,11 @@ export function reviewPlugin() {
             if (body.length > 32000) return res.writeHead(413).end();
           }
           const payload = JSON.parse(body);
-          const planning = payload.kind === 'plan';
+          const game = payload.kind === 'game';
+          const planning = game || payload.kind === 'plan';
           let request;
           if (planning) {
-            request = planRequest(payload);
+            request = game ? gameRequest(payload) : planRequest(payload);
             if (!request) return res.writeHead(400).end();
           } else {
             const { question, options, proposed, comparison, risk } = payload;
@@ -99,7 +100,7 @@ export function reviewPlugin() {
           }
           if (planning) {
             res.writeHead(200, { 'Content-Type': 'application/x-ndjson', 'Cache-Control': 'no-store, no-transform' });
-            for await (const event of planEvents(upstream.body)) {
+            for await (const event of planEvents(upstream.body, game)) {
               res.write(JSON.stringify(event) + '\n');
             }
             return res.end();

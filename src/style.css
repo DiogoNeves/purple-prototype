@@ -312,3 +312,26 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--s
 @media (prefers-reduced-motion: no-preference) {
   .incoming li { animation: appear .3s ease-out; }
 }
+.game-home { padding-top: 7vh; }
+.game-home h1 { font-size: clamp(2.35rem, 4.2vw, 4.6rem); }
+.game-home p, .game-chat small, .game-chat summary { color: var(--muted); }
+.game-chat { font-size: 1rem; overflow-wrap: anywhere; }
+.game-chat textarea {
+  display: block; width: 100%; resize: vertical; padding: 14px; background: var(--surface);
+  font: inherit; color: inherit; border: 1px solid #dcd5e3; border-radius: 16px; margin: 12px 0;
+}
+.game-chat textarea:focus { outline: 2px solid var(--purple); outline-offset: 2px; }
+.game-chat button:disabled { opacity: .55; cursor: default; }
+.game-chat details { max-height: 12rem; overflow: auto; }
+.game-chat details div { padding: 12px; border-bottom: 1px solid var(--border); }
+.game-chat summary { cursor: pointer; }
+.game-chat .plan-actions small { flex: 1; min-width: 135px; }
+.game-chat .incoming > ul > li { padding: 7px 0; font-size: .95rem; }
+.game-chat .incoming { margin-bottom: 16px; }
+.outline, .project h1 { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .game-home { padding-top: 14px; }
+  .game-home .preview { grid-row: 2; }
+}
+.browser-output { display: flex; justify-content: space-between; align-items: center; color: var(--muted); }
+.browser-output .quiet, .game-chat > .quiet { color: var(--purple); font-size: .93rem; }

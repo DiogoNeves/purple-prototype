@@ -11,9 +11,17 @@ Purple is a way to make and test decisions while developing a project. Use this 
 - Make the project open source with a short, visual README. Review the public structure with Diogo as the project evolves.
 - Test whether human-readable files can carry the decision model. Begin with Markdown export and revise or drop the format if it slows down the usability work.
 
-## Start a local project
+## Start a browser game
 
-In the local development app, describe the software you want to build and press **Generate decisions** or ⌘/Ctrl+Enter. GPT-6.1 Terra receives the brief and proposes three decisions. Reversible choices start with an editable AI default. **Your call** means a human must select an option. Each option has its own follow-up. Switching back restores earlier answers. **Generate follow-ups** sends the brief and the selected path to extend that branch. Each generation shares the review counter and allows 12,000 input bytes and 4,000 output tokens.
+The local app opens with a playable starter. Describe a platformer or an isometric adventure. **Start game** streams playable decisions into the preview. **Download draft** saves a standalone HTML file at any time. **Compile** reviews consequential choices and saves a build. The public static site still opens Little Worlds.
+
+Use game chat to ask a question or propose several changes together. The local server sends the message, up to four recent turns, current choices and available option names to OpenAI. The response can select existing presets, including custom variants. Changes are drafts. Use **Stop** during generation or **Undo chat changes** before making another edit. Game requests share the 100-attempt ledger with reviews and previous projects. Each allows up to 16,000 input bytes and 1,800 output tokens.
+
+The browser stores one generated game separately from Little Worlds. **Projects** lets you start again. If an earlier decision graph exists, reuse its brief or open the original graph separately.
+
+## Previous decision graphs
+
+In the previous graph view, describe the software you want to build and press **Generate decisions** or ⌘/Ctrl+Enter. GPT-6.1 Terra receives the brief and proposes three decisions. Reversible choices start with an editable AI default. **Your call** means a human must select an option. Each option has its own follow-up. Switching back restores earlier answers. **Generate follow-ups** sends the brief and the selected path to extend that branch. Each generation shares the review counter and allows 12,000 input bytes and 4,000 output tokens.
 
 One generated project is stored in this browser alongside the separate Little Worlds demo. **Notebook** downloads the active decisions as Markdown. The playable compiler and measured experiments currently apply only to Little Worlds. Choose **Little Worlds** to open the demo or **Projects** to return.
 

@@ -26,3 +26,18 @@ test('split UTF-8 and JSON fields render before completion', async () => {
 test('a dropped stream cannot replace saved decisions', async () => {
   await assert.rejects(readPlan(bytes('{"preview":{"nodes":[]}}\n'), () => {}), /Generation stopped/);
 });
+
+test('a game stream previews only complete keys and permits a chat-only reply', async () => {
+  for (const nodes of [[], [{ key: 'game-type:1', reason: 'Explore' }, { key: 'adventure-map:1', reason: 'A river' }]]) {
+    const graph = { title: 'Island', nodes, reply: 'Try it' };
+    const events = [...JSON.stringify(graph)].map(delta => ({ type: 'response.output_text.delta', delta }));
+    events.push({ type: 'response.completed', response: { status: 'completed', model: 'test' } });
+    const frames = [];
+    for await (const frame of planEvents(bytes(events.map(e => 'data: ' + JSON.stringify(e) + '\n').join('')), true)) frames.push(frame);
+    assert.deepEqual(frames.pop().graph, graph);
+    for (const { preview } of frames) {
+      preview.nodes.forEach(({ key }, i) => assert.equal(key, nodes[i].key));
+    }
+    if (nodes.length) assert.ok(frames.some(f => f.preview.nodes.length === 1));
+  }
+});

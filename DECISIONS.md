@@ -169,3 +169,11 @@ Run deterministic jump and connectivity experiments against alternative branches
 Start local projects with a brief. GPT-6.1 Terra proposes options and classifies reversal risk. Purple selects the recommended option for reversible decisions and waits for the user on critical ones. These classifications are model judgments and users can override defaults.
 
 Generate one layer of consequences for both alternatives up front. Keep answers and later extensions keyed to the selected path. This makes switching branches instant and preserves previous work. Sibling branches remain independent. Further generation sends only the brief and the ancestor path and shares the persistent 100-attempt allowance with AI reviews. Keep the game compiler and static demo separate until generated decisions can drive a runtime.
+
+## 0021 — Stream browser game drafts into a running player
+
+**Accepted · 2026-12-12**
+
+Start with a playable browser game and an HTML draft before the first decision. Let Terra select multiple options in one request from a catalogue derived from the game compiler. Apply streamed choices to a temporary preview. Save drafts only on completion and keep consequential approvals in the existing decision flow. A stopped stream leaves the saved game unchanged.
+
+This reuses the platformer and isometric runtimes, including keyboard controls, experiments and exports. A custom option uses an existing playable preset. New mechanics still need implementation. Keep earlier project graphs separately and offer to reuse their brief.
