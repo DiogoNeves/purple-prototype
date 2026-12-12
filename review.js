@@ -1,4 +1,4 @@
-import { planRequest } from './planner.js';
+import { planEvents, planRequest } from './planner.js';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { mkdir, readdir, writeFile } from 'node:fs/promises';
@@ -81,10 +81,12 @@ export function reviewPlugin() {
           if (!key) return res.writeHead(503).end();
           const directory = join(server.config.root, '.purple-reviews');
           if (!await reserveReview(directory)) return res.writeHead(429).end();
+          const disconnect = new AbortController();
+          res.once('close', () => disconnect.abort());
           const upstream = await fetch('https://api.openai.com/v1/responses', {
             method: 'POST',
             headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
-            signal: AbortSignal.timeout(planning ? 90000 : 30000),
+            signal: AbortSignal.any([disconnect.signal, AbortSignal.timeout(planning ? 90000 : 30000)]),
             body: JSON.stringify({
               model: 'gpt-6.1-terra', store: false, ...request,
             }),
@@ -95,13 +97,20 @@ export function reviewPlugin() {
             const exhausted = error?.code === 'credit_balance_exhausted' || error?.type === 'insufficient_quota';
             return res.writeHead(exhausted ? 402 : 502).end();
           }
+          if (planning) {
+            res.writeHead(200, { 'Content-Type': 'application/x-ndjson', 'Cache-Control': 'no-store, no-transform' });
+            for await (const event of planEvents(upstream.body)) {
+              res.write(JSON.stringify(event) + '\n');
+            }
+            return res.end();
+          }
           const data = await upstream.json();
           const text = data.output.flatMap(item => item.content ?? []).find(item => item.type === 'output_text')?.text;
-          if (!text || (planning && data.status !== 'completed')) return res.writeHead(502).end();
-          const result = planning ? { graph: JSON.parse(text) } : { text };
+          if (!text) return res.writeHead(502).end();
           res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-          res.end(JSON.stringify({ ...result, model: data.model, usage: data.usage }));
+          res.end(JSON.stringify({ text, model: data.model, usage: data.usage }));
         } catch {
+          if (res.headersSent) return res.end();
           res.writeHead(502).end();
         }
       });

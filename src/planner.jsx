@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { readPlan } from './plan-stream';
+import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, Download, Plus, Sparkles, Workflow } from 'lucide-react';
 
 const storage = 'purple-plan-v1';
@@ -39,10 +40,27 @@ function markdown(nodes, depth = 0) {
   ]);
 }
 
+function Incoming({ preview, total }) {
+  const nodes = preview?.nodes ?? [];
+  return <div className="incoming">
+    <p role="status"><Sparkles /> {nodes.length
+      ? `Mapping decision ${nodes.length} of ${total}…`
+      : total === 3 ? 'Mapping decisions…' : 'Finding follow-ups…'}</p>
+    <ul aria-live="polite" aria-relevant="additions">{nodes.map((node, index) =>
+      <li key={index}>
+        <strong>{node.question}</strong>
+        <ul>{node.options.map((option, i) => <li key={i}>{option}</li>)}</ul>
+      </li>)}</ul>
+  </div>;
+}
+
 export function Planner() {
   const [plan, setPlan] = useState(loadPlan);
   const [start, setStart] = useState(!plan);
   const [brief, setBrief] = useState('');
+  const [preview, setPreview] = useState(null);
+  const request = useRef(null);
+  useEffect(() => () => request.current?.abort(), []);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [open, setOpen] = useState({ 0: true });
@@ -55,15 +73,16 @@ export function Planner() {
 
   async function generate(node) {
     if (busy) return;
+    request.current = new AbortController();
     setBusy(node?.branch ?? 'project');
     setError('');
     try {
       const response = await fetch('/api/review', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        signal: request.current.signal, method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ kind: 'plan', brief: node ? plan.brief : brief.trim(), path: node?.steps ?? [] }),
       });
       if (!response.ok) throw new Error(errors[response.status] ?? 'Could not generate decisions. Try again.');
-      const { graph, model } = await response.json();
+      const { graph, model } = await readPlan(response.body, setPreview);
       if (node) {
         setPlan(current => ({ ...current, extensions: { ...current.extensions, [node.branch]: graph.nodes } }));
       } else {
@@ -73,7 +92,7 @@ export function Planner() {
         setStart(false);
       }
     } catch (err) { setError(err.message); }
-    finally { setBusy(''); }
+    finally { setBusy(''); setPreview(null); }
   }
 
   function tree(nodes) {
@@ -118,9 +137,9 @@ export function Planner() {
             </button>)}
           </div>
           <p><Sparkles /> <strong>{node.options[0].name}</strong> · {node.rationale}</p>
-          {node.children.length ? tree(node.children) : node.answer &&
+          {busy === node.branch ? <Incoming preview={preview} total={2} /> : node.children.length ? tree(node.children) : node.answer &&
             <button className="next" disabled={!!busy} onClick={() => generate(node)}>
-              <Plus />{busy === node.branch ? 'Finding follow-ups…' : 'Generate follow-ups'}
+              <Plus /> Generate follow-ups
             </button>}
         </div>}
       </li>;
@@ -137,8 +156,12 @@ export function Planner() {
         <a className="quiet" href="#little-worlds">Little Worlds</a>
       </div>
     </header>
-    <main className={'planner' + (start ? ' plan-start' : '')}>
-      {start ? <form onSubmit={event => {
+    <main className={'planner' + (start && !busy ? ' plan-start' : '')}>
+      {busy === 'project' ? <>
+        <h1>{preview?.title ?? 'Your project'}</h1>
+        <p>{brief}</p>
+        <Incoming preview={preview} total={3} />
+      </> : start ? <form onSubmit={event => {
         event.preventDefault();
         if (plan && !window.confirm('Replace your saved decision graph? Download it first if you want a copy.')) return;
         generate();
@@ -151,7 +174,7 @@ export function Planner() {
           placeholder="A shared reading list for my book club, where we can vote on what to read next…" />
         <div className="plan-actions">
           <small>Your brief and any requested follow-up paths go to OpenAI.</small>
-          <button className="primary" disabled={!brief.trim() || !!busy}><Sparkles />{busy ? 'Mapping decisions…' : 'Generate decisions'}</button>
+          <button className="primary" disabled={!brief.trim() || !!busy}><Sparkles />Generate decisions</button>
         </div>
         {plan && <button type="button" className="quiet" disabled={!!busy} onClick={() => { setStart(false); setError(''); }}>Return to {plan.title}</button>}
       </form> : <>
