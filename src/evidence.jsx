@@ -27,7 +27,7 @@ export function Evidence({ item, answers, additions, risk, ask, selected, onReco
       if (response.status === 402) return setReply('OpenAI has no API credit available for this key. Local results are below.');
       if (response.status === 429) return setReply('Local review budget reached. You can still run experiments.');
       if (response.status === 413) return setReply('This comparison is too large for the review budget.');
-      if (response.status === 503) return setReply('Start Purple locally with OPENAI_API_KEY configured to enable review.');
+      if (response.status === 503) return setReply('Key unavailable. On macOS run npm run key:setup in Terminal and allow Keychain access, or configure OPENAI_API_KEY on the server.');
       if (!response.ok) throw new Error();
       const result = await response.json();
       setReply(result.model + '\n\n' + result.text);

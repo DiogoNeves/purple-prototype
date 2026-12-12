@@ -1,5 +1,24 @@
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+
+const run = promisify(execFile);
+
+async function reviewKey() {
+  if (process.platform === 'darwin') {
+    try {
+      const { stdout } = await run('/usr/bin/security', [
+        'find-generic-password', '-a', 'purple', '-s', 'Purple.OpenAI', '-w',
+      ]);
+      return stdout.trim();
+    } catch (error) {
+      // Only fall back when the item is absent, never after a denied prompt.
+      if (error.code !== 44) return;
+    }
+  }
+  return process.env.OPENAI_API_KEY;
+}
 
 // At $0.40/$1.60 per million tokens, even one token per input byte plus
 // framing and 450 output tokens costs under $0.02. Charge attempts up front.
@@ -31,8 +50,6 @@ export function reviewPlugin() {
             req.headers['content-type'] !== 'application/json') {
           return res.writeHead(403).end();
         }
-        const key = process.env.OPENAI_API_KEY;
-        if (!key) return res.writeHead(503).end();
         try {
           let body = '';
           req.setEncoding('utf8');
@@ -44,6 +61,8 @@ export function reviewPlugin() {
           if (!question || !Array.isArray(options) || !Array.isArray(comparison)) return res.writeHead(400).end();
           const input = JSON.stringify({ question, options, proposed, comparison, risk });
           if (Buffer.byteLength(input) > 32000) return res.writeHead(413).end();
+          const key = await reviewKey();
+          if (!key) return res.writeHead(503).end();
           const directory = join(server.config.root, '.purple-reviews');
           if (!await reserveReview(directory)) return res.writeHead(429).end();
           const upstream = await fetch('https://api.openai.com/v1/responses', {
