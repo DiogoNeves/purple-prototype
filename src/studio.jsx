@@ -1,0 +1,249 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ChevronDown, ChevronRight, Download, RotateCcw, Send, Sparkles, Undo2, Workflow } from 'lucide-react';
+import { activeDecisions, revise } from './studio-model';
+import { playerDocument } from './studio-player';
+import { readPlan } from './plan-stream';
+
+const key = 'purple-studio-v1';
+function load(id) {
+  try { return JSON.parse(localStorage.getItem(id)); } catch { return null; }
+}
+function saveFile(name, source, type) {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([source], { type }));
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+}
+
+function Player({ game, result }) {
+  const frame = useRef(null);
+  const [restart, setRestart] = useState(0);
+  useLayoutEffect(() => {
+    function receive(event) {
+      if (event.source !== frame.current?.contentWindow) return;
+      if (event.data === 'ready' || event.data === 'failed') result(event.data);
+    }
+    window.addEventListener('message', receive);
+    return () => window.removeEventListener('message', receive);
+  }, [result]);
+  return <>
+    <iframe ref={frame} key={restart} title="Playable game" sandbox="allow-scripts" srcDoc={playerDocument(game.modules)} />
+    <p>{game.controls}</p>
+    <div className="browser-output">
+      <button className="quiet" onClick={() => setRestart(n => n + 1)}><RotateCcw /> Restart</button>
+      <button className="quiet" onClick={() => saveFile('game.html', playerDocument(game.modules), 'text/html')}><Download /> Download HTML</button>
+    </div>
+  </>;
+}
+
+export function Studio({ previous, previousBrief }) {
+  const [game, setGame] = useState(() => load(key));
+  const [past, setPast] = useState([]);
+  const [starting, setStarting] = useState(!game);
+  const [message, setMessage] = useState('');
+  const [pending, setPending] = useState(null);
+  const [preview, setPreview] = useState(null);
+  const [candidate, setCandidate] = useState(null);
+  const [open, setOpen] = useState({});
+  const [error, setError] = useState('');
+  const request = useRef(null);
+  const [prior] = useState(() => load('purple-plan-v1'));
+  const current = starting ? null : game;
+  const view = candidate ?? current;
+  const active = current ? activeDecisions(current) : [];
+  useEffect(() => () => request.current?.abort(), []);
+
+  function finish() {
+    setCandidate(null);
+    setPreview(null);
+    setPending(null);
+  }
+
+  function accept(next) {
+    const risks = active.filter(node => {
+      const answer = next.nodes.find(item => item.id === node.id)?.answer;
+      return !starting && node.id !== pending?.id && node.risk === 'critical' && answer && answer !== node.answer;
+    });
+    if (risks.length && !window.confirm('Apply these critical decisions?\n\n' + risks.map(node =>
+      node.question + ' → ' + next.nodes.find(item => item.id === node.id).answer).join('\n'))) {
+      finish();
+      return;
+    }
+    try { localStorage.setItem(key, JSON.stringify(next)); }
+    catch { setError('Browser storage full. Download your game before leaving.'); }
+    if (game) setPast(items => [...items.slice(-15), game]);
+    if (starting) setOpen({ d0: true });
+    else if (pending?.id) setOpen(old => ({ ...old, [pending.id]: true }));
+    setGame(next);
+    if (!pending?.id) setMessage('');
+    setStarting(false);
+    finish();
+  }
+
+  async function develop(action) {
+    if (pending) return;
+    const project = current ?? { brief: action.message, nodes: [], history: [], modules: [] };
+    const branch = action.id && action.answer ? activeDecisions(project, action.id + '/' + action.answer) : [];
+    const controller = new AbortController();
+    request.current = controller;
+    setPending(action);
+    setError('');
+    try {
+      const response = await fetch('/api/review', {
+        method: 'POST', signal: controller.signal, headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ kind: 'studio', brief: project.brief, modules: project.modules, action,
+          decisions: [...new Set([...active, ...branch])].map(({ id, question, answer, parent, risk, options }) =>
+            ({ id, question, answer, parent, risk, options: options.map(item => item.name) })),
+          history: project.history.slice(-3) }),
+      });
+      if (!response.ok) throw new Error(({
+        401: 'OpenAI rejected the key. Run npm run key:setup.', 402: 'OpenAI credit exhausted.',
+        413: 'This project exceeds the current model input budget.', 429: 'Local AI budget reached.',
+        503: 'Allow Keychain access or run npm run key:setup.',
+      })[response.status] ?? 'Generation failed. Try again.');
+      const { graph } = await readPlan(response.body, setPreview);
+      if (controller.signal.aborted) return;
+      const next = revise(project, graph, action);
+      if (graph.modules.length) setCandidate(next);
+      else accept(next);
+    } catch (err) {
+      if (controller.signal.aborted) return;
+      setError(err.message);
+      finish();
+    }
+  }
+
+  function select(node, answer) {
+    if (!answer || pending || node.answer === answer) return;
+    const hidden = node.answer && node.answer !== answer && active.some(child => child.parent === node.id + '/' + node.answer);
+    if (hidden && !window.confirm('Switch this branch? Its follow-ups will be set aside. You can undo this revision.')) return;
+    develop({ type: 'choose', id: node.id, answer, message: node.question + ' → ' + answer });
+  }
+
+  function tree(parent = null) {
+    return <ul>{active.filter(node => node.parent === parent).map(node => {
+      const expanded = open[node.id];
+      const Arrow = expanded ? ChevronDown : ChevronRight;
+      const selected = node.answer ?? (node.risk === 'reversible' ? node.options[0].name : null);
+      const branch = node.id + '/' + node.answer;
+      const count = active.filter(child => child.parent === branch).length;
+      return <li key={node.id}>
+        <button className="plan-row" aria-expanded={!!expanded}
+          onClick={() => setOpen(old => ({ ...old, [node.id]: !expanded }))}
+          onKeyDown={event => {
+            const rows = [...document.querySelectorAll('.plan-row')];
+            const index = rows.indexOf(event.currentTarget);
+            if (['ArrowUp', 'ArrowDown'].includes(event.key)) {
+              event.preventDefault();
+              rows[index + (event.key === 'ArrowUp' ? -1 : 1)]?.focus();
+            }
+            if (expanded && event.key === 'ArrowRight') event.currentTarget.nextElementSibling.querySelector('.option')?.focus();
+            if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') setOpen({ ...open, [node.id]: event.key === 'ArrowRight' });
+          }}>
+          <Arrow /><span><strong>{node.question}</strong>{selected && ' · ' + selected}</span>
+          <small className={selected ? '' : 'needs-you'}>{node.answer ? count ? count + ' more' : 'Chosen' : selected ? 'AI default' : 'Your call'}</small>
+        </button>
+        {expanded && <div className="plan-branch">
+          <div className="option-list detailed" onKeyDown={event => {
+            const options = [...event.currentTarget.querySelectorAll('button')];
+            if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+              event.preventDefault();
+              options[options.indexOf(event.target) + (event.key === 'ArrowUp' ? -1 : 1)]?.focus();
+            } else if (event.key === 'ArrowLeft' || event.key === 'Escape') {
+              event.currentTarget.parentElement.previousElementSibling.focus();
+            }
+          }}>
+            {node.options.map((option, i) => <button className="option" key={i} disabled={!!pending}
+              aria-pressed={selected === option.name} onClick={() => select(node, option.name)}>
+              <span className="radio" /><span className="option-text"><strong>{option.name}</strong><small>{option.tradeoff}</small></span>
+            </button>)}
+          </div>
+          <form key={node.answer} className="own-choice" onSubmit={event => {
+            event.preventDefault();
+            select(node, event.currentTarget.elements.custom.value.trim());
+          }}>
+            <input name="custom" aria-label={'Custom answer for ' + node.question} placeholder="Your own option…" maxLength={400} disabled={!!pending} required />
+            <button className="quiet" disabled={!!pending}>Try it</button>
+          </form>
+          {!node.answer && <p><Sparkles /> {node.rationale}</p>}
+          {node.answer && <button className="next" disabled={!!pending} onClick={() =>
+            develop({ type: 'deepen', id: node.id, message: 'Find another decision under ' + node.question + ' → ' + selected })}>Explore further</button>}
+          {!!count && tree(branch)}
+        </div>}
+      </li>;
+    })}</ul>;
+  }
+
+  return <>
+    <header className="topbar"><span className="brand"><Workflow /> Purple</span>
+      <div className="toolbar">
+        {previous && <a className="quiet" href="#game">{previous}</a>}
+        <a className="quiet" href="#little-worlds">Little Worlds</a>
+        {current && <button className="quiet" disabled={!!pending} onClick={() => { setStarting(true); setMessage(''); setError(''); }}>New game</button>}
+      </div>
+    </header>
+    <main className={starting && !pending ? 'planner plan-start studio' : 'workspace studio'}>
+      <section>
+        <h1>{current?.title ?? preview?.title ?? 'What game are you imagining?'}</h1>
+        {starting && !pending && <p>Describe the experience you want. Start with as little as a single idea.</p>}
+        {current && <details><summary>Game chat · {current.history.length}</summary>
+          {current.history.map((item, i) => <div key={i}><strong>{item.request}</strong><p>{item.reply}</p></div>)}</details>}
+        {current && !pending && <p>{current.history.at(-1).reply}</p>}
+        <form className="game-chat" onSubmit={event => {
+          event.preventDefault();
+          if (!message.trim() || pending) return;
+          if (starting && game && !window.confirm('Replace this game once the new version runs? Download your current game first to keep a copy.')) return;
+          develop({ type: starting ? 'start' : 'chat', message: message.trim() });
+        }}>
+          <textarea autoFocus aria-label={starting ? 'Game idea' : 'Game chat'} rows={starting ? 4 : 2} disabled={!!pending}
+            value={message} maxLength={2000} onChange={event => setMessage(event.target.value)}
+            placeholder={starting ? 'What should it feel like to play?' : 'Ask a question or change the game…'}
+            onKeyDown={event => {
+              if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+                event.preventDefault(); event.currentTarget.form.requestSubmit();
+              }
+            }} />
+          <div className="plan-actions">
+            <small>OpenAI receives your brief, game code, decisions and recent chat.</small>
+            {pending ? <button type="button" className="secondary" onClick={() => { request.current.abort(); finish(); }}>Stop</button>
+              : <button className="primary" disabled={!message.trim()}><Send />{starting ? 'Start game' : 'Send'}</button>}
+          </div>
+        </form>
+        {starting && !pending && <>
+          {game && <button className="quiet" onClick={() => { setStarting(false); setMessage(''); }}>Resume {game.title}</button>}
+          {previousBrief && <button className="quiet" onClick={() => setMessage(previousBrief)}>Use brief from {previous}</button>}
+          {prior && prior.brief !== previousBrief && <button className="quiet" onClick={() => setMessage(prior.brief)}>Use brief from {prior.title}</button>}
+          {prior && <a className="quiet" href="#plans">Previous graph</a>}
+        </>}
+        {error && <p role="alert">{error}</p>}
+        {pending && <div className="incoming" role="status">
+          <p><Sparkles /> {candidate ? 'Checking the first frame…' : preview?.building ? 'Building the game…' : 'Mapping decisions…'}</p>
+          <ul>{preview?.nodes.map((node, i) => <li key={i}><strong>{node.question}</strong>
+            <ul>{node.options.map((name, j) => <li key={j}>{name}</li>)}</ul></li>)}</ul>
+        </div>}
+        {current && <>
+          <div className="plan-actions">
+            <button className="quiet" disabled={!!pending || !past.length} onClick={() => {
+              const prior = past.at(-1);
+              localStorage.setItem(key, JSON.stringify(prior));
+              setGame(prior); setPast(past.slice(0, -1)); setError('');
+            }}><Undo2 /> Undo revision</button>
+            <button className="quiet" onClick={() => saveFile('project.json', JSON.stringify(current, null, 2), 'application/json')}>Export project</button>
+          </div>
+          {tree()}
+        </>}
+      </section>
+      {(!starting || pending) && <section className="preview panel">
+        <h2>Live preview</h2>
+        {view ? <Player key={view.history.length} game={view} result={state => {
+          if (state === 'ready' && candidate) accept(candidate);
+          if (state === 'failed') {
+            setError('The game could not run. Try a different revision or undo.');
+            finish();
+          }
+        }} /> : <p>Preparing a playable browser game from your brief…</p>}
+      </section>}
+    </main>
+  </>;
+}

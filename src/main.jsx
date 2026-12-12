@@ -1,6 +1,7 @@
 import '@fontsource/crimson-pro/latin-600.css';
 import './style.css';
 import { BrowserOutput, GameChat, GameHome, gameKey } from './game-chat';
+import { Studio } from './studio';
 import { Planner } from './planner';
 import { createRoot } from 'react-dom/client';
 import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -753,12 +754,14 @@ function App({ storageKey }) {
 const root = createRoot(document.getElementById('root'));
 function renderProject() {
   const demo = !planning || location.hash === '#little-worlds';
-  const previous = planning && readProject(gameKey).name;
+  const savedGame = planning && readProject(gameKey);
+  const previous = savedGame.name;
   document.title = demo ? 'Purple — Little Worlds' : 'Purple — Browser games';
   if (demo) root.render(<App key={demoKey} storageKey={demoKey} />);
   else if (location.hash === '#plans') root.render(<Planner />);
-  else if (previous && location.hash !== '#new-game') root.render(<App key={gameKey} storageKey={gameKey} />);
-  else root.render(<GameHome previous={previous} />);
+  else if (previous && location.hash === '#game') root.render(<App key={gameKey} storageKey={gameKey} />);
+  else if (location.hash === '#classic') root.render(<GameHome previous={previous} />);
+  else root.render(<Studio previous={previous} previousBrief={savedGame.history?.[0]?.message} />);
 }
 window.addEventListener('hashchange', renderProject);
 renderProject();

@@ -177,3 +177,11 @@ Generate one layer of consequences for both alternatives up front. Keep answers 
 Start with a playable browser game and an HTML draft before the first decision. Let Terra select multiple options in one request from a catalogue derived from the game compiler. Apply streamed choices to a temporary preview. Save drafts only on completion and keep consequential approvals in the existing decision flow. A stopped stream leaves the saved game unchanged.
 
 This reuses the platformer and isometric runtimes, including keyboard controls, experiments and exports. A custom option uses an existing playable preset. New mechanics still need implementation. Keep earlier project graphs separately and offer to reuse their brief.
+
+## 0022 — Let the brief define mechanics and questions
+
+**Accepted · 2026-12-12**
+
+The preset catalogue restricted every game to two genres. New local projects start from a brief and generate a playable first version before requiring answers. Each explicit answer can introduce child questions. Keep answers keyed to their parent branch. Let chat revise multiple parts of the game. Ask before applying incidental changes to critical choices. Preserve the previous preset project separately.
+
+Terra returns JavaScript modules for a fixed canvas, keyboard and pointer interface. Revisions replace modules by ID. Run source in a dedicated worker inside an opaque sandboxed iframe, block network requests through the player policy and terminate stalled frames. Check the first frame before saving a generated revision. This checks startup only. Mechanics, playability and branch consistency still need testing. Generation takes longer than selecting a preset, resets play state on code changes and is limited by the per-request context and shared trial budget.

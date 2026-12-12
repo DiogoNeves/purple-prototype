@@ -1,4 +1,4 @@
-import { gameRequest, planEvents, planRequest } from './planner.js';
+import { studioRequest, gameRequest, planEvents, planRequest } from './planner.js';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { mkdir, readdir, writeFile } from 'node:fs/promises';
@@ -59,15 +59,16 @@ export function reviewPlugin() {
           req.setEncoding('utf8');
           for await (const chunk of req) {
             body += chunk;
-            if (body.length > 32000) return res.writeHead(413).end();
+            if (body.length > 70000) return res.writeHead(413).end();
           }
           const payload = JSON.parse(body);
           const game = payload.kind === 'game';
-          const planning = game || payload.kind === 'plan';
+          const studio = payload.kind === 'studio';
+          const planning = studio || game || payload.kind === 'plan';
           let request;
           if (planning) {
-            request = game ? gameRequest(payload) : planRequest(payload);
-            if (!request) return res.writeHead(400).end();
+            request = studio ? studioRequest(payload) : game ? gameRequest(payload) : planRequest(payload);
+            if (!request) return res.writeHead(studio ? 413 : 400).end();
           } else {
             const { question, options, proposed, comparison, risk } = payload;
             if (!question || !Array.isArray(options) || !Array.isArray(comparison)) return res.writeHead(400).end();
@@ -81,13 +82,16 @@ export function reviewPlugin() {
           const key = await reviewKey();
           if (!key) return res.writeHead(503).end();
           const directory = join(server.config.root, '.purple-reviews');
-          if (!await reserveReview(directory)) return res.writeHead(429).end();
+          // Studio can use 68k bytes + framing and 8k output tokens. Reserve $0.12.
+          for (let i = 0; i < (studio ? 3 : 1); i++) {
+            if (!await reserveReview(directory)) return res.writeHead(429).end();
+          }
           const disconnect = new AbortController();
           res.once('close', () => disconnect.abort());
           const upstream = await fetch('https://api.openai.com/v1/responses', {
             method: 'POST',
             headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
-            signal: AbortSignal.any([disconnect.signal, AbortSignal.timeout(planning ? 90000 : 30000)]),
+            signal: AbortSignal.any([disconnect.signal, AbortSignal.timeout(studio ? 240000 : planning ? 90000 : 30000)]),
             body: JSON.stringify({
               model: 'gpt-6.1-terra', store: false, ...request,
             }),
@@ -100,7 +104,7 @@ export function reviewPlugin() {
           }
           if (planning) {
             res.writeHead(200, { 'Content-Type': 'application/x-ndjson', 'Cache-Control': 'no-store, no-transform' });
-            for await (const event of planEvents(upstream.body, game)) {
+            for await (const event of planEvents(upstream.body, game, studio)) {
               res.write(JSON.stringify(event) + '\n');
             }
             return res.end();

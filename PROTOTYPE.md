@@ -13,7 +13,15 @@ Purple is a way to make and test decisions while developing a project. Use this 
 
 ## Start a browser game
 
-The local app opens with a playable starter. Describe a platformer or an isometric adventure. **Start game** streams playable decisions into the preview. **Download draft** saves a standalone HTML file at any time. **Compile** reviews consequential choices and saves a build. The public static site still opens Little Worlds.
+Open the local development app at http://127.0.0.1:4173/ and describe a game. There is no genre picker. GPT-6.1 Terra streams the first design questions and writes a playable prototype. A reversible answer can start as an AI default. A critical decision stays open even when the prototype needs a provisional rule to run.
+
+Choose an answer or type your own. Each revision sends the active decisions, brief, current game modules, requested change and recent chat to OpenAI. New questions appear beneath the choice that prompted them. **Explore further** asks for another layer. Use chat for cross-cutting changes. **Undo revision** keeps up to 16 prior snapshots in this session. The browser saves one current studio game locally. **Export project** downloads its decisions, history and code as JSON. **Download HTML** saves the playable build.
+
+Generated games use a 960 × 600 canvas with keyboard and pointer input. The player needs OffscreenCanvas support. Each request has a 68,000-byte input limit and 8,000 output tokens and reserves three of the same 100 local review slots. The app checks that the first frame runs. Playtest the rules and controls after each change.
+
+## Earlier preset projects
+
+The earlier preset builder at #classic opens with a playable starter. Describe a platformer or an isometric adventure. **Start game** streams playable decisions into the preview. **Download draft** saves a standalone HTML file at any time. **Compile** reviews consequential choices and saves a build. The public static site still opens Little Worlds.
 
 Use game chat to ask a question or propose several changes together. The local server sends the message, up to four recent turns, current choices and available option names to OpenAI. The response can select existing presets, including custom variants. Changes are drafts. Use **Stop** during generation or **Undo chat changes** before making another edit. Game requests share the 100-attempt ledger with reviews and previous projects. Each allows up to 16,000 input bytes and 1,800 output tokens.
 
