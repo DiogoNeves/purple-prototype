@@ -15,6 +15,7 @@ export function Evidence({ item, answers, additions, risk, ask, selected, onReco
     setResults(comparison);
     onRecord(comparison);
     if (!ask || !localReview) return;
+    setReply('');
     setBusy(true);
     request.current = new AbortController();
     try {
@@ -23,11 +24,15 @@ export function Evidence({ item, answers, additions, risk, ask, selected, onReco
         signal: request.current.signal,
         body: JSON.stringify({ question: item.prompt, options: item.options, proposed: item.options[selected]?.name, risk, comparison }),
       });
+      if (response.status === 402) return setReply('OpenAI has no API credit available for this key. Local results are below.');
+      if (response.status === 429) return setReply('Local review budget reached. You can still run experiments.');
+      if (response.status === 413) return setReply('This comparison is too large for the review budget.');
+      if (response.status === 503) return setReply('Start Purple locally with OPENAI_API_KEY configured to enable review.');
       if (!response.ok) throw new Error();
       const result = await response.json();
-      setReply(result.text);
+      setReply(result.model + '\n\n' + result.text);
     } catch {
-      setReply('AI review unavailable. Run Purple locally with OPENAI_API_KEY configured. The local results are below.');
+      setReply('OpenAI could not complete this review. The local results are below.');
     } finally {
       setBusy(false);
     }
