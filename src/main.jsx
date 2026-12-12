@@ -1,5 +1,6 @@
 import '@fontsource/crimson-pro/latin-600.css';
 import './style.css';
+import { Planner } from './planner';
 import { createRoot } from 'react-dom/client';
 import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -13,6 +14,7 @@ import { Evidence } from './evidence';
 import { downloadGame } from './download';
 import cover from './little-worlds.jpg';
 
+const planning = import.meta.env.DEV && ['localhost', '127.0.0.1'].includes(location.hostname);
 const Game = lazy(() => import('./game'));
 const gameplay = { id: 'gameplay', title: 'Gameplay' };
 const sections = [gameplay];
@@ -605,7 +607,7 @@ function App() {
 
   return <>
     <header className="topbar">
-      <div className="breadcrumbs"><span className="brand"><Workflow /> Decisions</span><span className="slash">/</span><span>Little Worlds</span></div>
+      <div className="breadcrumbs">{planning ? <a className="brand" href="#"><Workflow /> Projects</a> : <span className="brand"><Workflow /> Decisions</span>}<span className="slash">/</span><span>Little Worlds</span></div>
       <div className="toolbar">
         <button className="quiet" aria-label="Notebook" onClick={() => setNotebook(true)}><BookOpen /><span>Notebook</span></button>
         <button className="primary compile" title="Build and play the current decisions" onClick={compile}><Hammer /> Compile</button>
@@ -718,4 +720,11 @@ function App() {
   </>;
 }
 
-createRoot(document.getElementById('root')).render(<App />);
+const root = createRoot(document.getElementById('root'));
+function renderProject() {
+  const demo = !planning || location.hash === '#little-worlds';
+  document.title = demo ? 'Purple — Little Worlds' : 'Purple — Decisions';
+  root.render(demo ? <App /> : <Planner />);
+}
+window.addEventListener('hashchange', renderProject);
+renderProject();

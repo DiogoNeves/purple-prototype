@@ -23,7 +23,7 @@ async function choose(page, question, option) {
 }
 
 async function open(page) {
-  await page.goto(baseURL);
+  await page.goto(new URL('#little-worlds', baseURL).href);
   await page.getByRole('heading', { name: 'Little Worlds' }).waitFor();
   await page.evaluate(() => document.fonts.ready);
 }

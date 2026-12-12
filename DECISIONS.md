@@ -161,3 +161,11 @@ Clicking or tapping anywhere along the guide expands the descendants. Clicking i
 Little Worlds compiles decisions locally into the running preview. Package the resolved rules with the same player for a standalone HTML download. The compiler supports the two game runtimes and their defined options. This keeps local builds reproducible and limits the designs the compiler can express.
 
 Run deterministic jump and connectivity experiments against alternative branches. Record the inputs and failure examples in the Notebook. Show ties and incomparable tests explicitly. Ask for human approval when an option has high reversal cost or displaces existing choices. An optional loopback-only OpenAI reviewer can challenge the results on request. Its suggestions have no authority to change the project.
+
+## 0020 — Generate a decision tree from a project brief
+
+**Accepted · 2026-12-12**
+
+Start local projects with a brief. GPT-6.1 Terra proposes options and classifies reversal risk. Purple selects the recommended option for reversible decisions and waits for the user on critical ones. These classifications are model judgments and users can override defaults.
+
+Generate one layer of consequences for both alternatives up front. Keep answers and later extensions keyed to the selected path. This makes switching branches instant and preserves previous work. Sibling branches remain independent. Further generation sends only the brief and the ancestor path and shares the persistent 100-attempt allowance with AI reviews. Keep the game compiler and static demo separate until generated decisions can drive a runtime.

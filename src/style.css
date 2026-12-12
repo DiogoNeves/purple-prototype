@@ -273,3 +273,35 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--s
 .evidence > div { padding: .8em 0; border-top: 1px solid var(--border); }
 .evidence > div p { margin: .25em 0; color: var(--muted); }
 .compiled-game > .secondary { margin-top: 1em; }
+
+.topbar a, .planner a { color: inherit; text-decoration: none; }
+.planner { width: min(820px, 92%); margin: 5vh auto 15vh; overflow-wrap: anywhere; }
+.plan-start { max-width: 660px; margin-top: 17vh; }
+.planner h1 { font-size: clamp(2.25rem, 5vw, 3.25rem); }
+.planner p, .planner small { color: var(--muted); }
+.planner textarea {
+  display: block; width: 100%; min-height: 155px; resize: vertical; padding: 20px;
+  color: inherit; font: inherit; font-size: 1.12rem; border: 1px solid var(--border);
+  border-radius: 18px; background: var(--surface); margin: 26px 0 16px;
+}
+.planner textarea:focus { outline: 2px solid var(--purple); outline-offset: 2px; }
+.planner button:disabled { opacity: .65; cursor: default; }
+.plan-actions, .plan-row { display: flex; align-items: center; gap: 12px; }
+.plan-actions { justify-content: space-between; flex-wrap: wrap; margin-bottom: 18px; }
+.plan-actions small { max-width: 360px; }
+.planner ul { list-style: none; padding: 0; margin: 0; }
+.plan-row { width: 100%; text-align: left; border: 0; border-top: 1px solid var(--border); padding: 16px 0; background: none; font-size: 1.08rem; }
+.plan-row span { flex: 1; color: var(--muted); }
+.plan-row strong { color: #17162a; }
+.plan-row:hover strong, .planner .needs-you, .plan-branch p svg { color: var(--purple); }
+.plan-branch { margin: 0 0 16px 10px; padding-left: clamp(10px, 2vw, 24px); border-left: 1px solid var(--border); }
+.plan-branch p { font-size: .93rem; margin: 12px 8px 18px; }
+.plan-branch .option { padding-block: 10px; gap: 12px; }
+.plan-branch .next { margin: 0; }
+.plan-branch .plan-branch .plan-branch { margin-left: 0; padding-left: 0; border: none; }
+@media (max-width: 600px) {
+  .plan-start { margin-top: 9vh; }
+  .plan-actions .primary { width: 100%; }
+  .plan-row { gap: 6px; font-size: 1rem; }
+  .plan-row small { max-width: 60px; }
+}
